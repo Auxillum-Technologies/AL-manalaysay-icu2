@@ -100,7 +100,7 @@ Example: 0.3 mcg/kg/min for a 70 kg patient, using 4 mg in 50 mL (80 mcg/mL), ru
 | 250 mL | Quadro (80mg) | 80 mg | 170 mL | 320 mcg/mL | 3.94 mL/hr |
 | 250 mL | Penta (100mg) | 100 mg | 150 mL | 400 mcg/mL | 3.15 mL/hr |
 
-Bolus: Syringe 1: Norepinephrine 2 mg + 48 cc PNSS → Syringe 2: 2 cc from S1 + 8 cc PNSS. Bolus conc: 0.0008 mg/cc.
+Bolus: Syringe 1: Norepinephrine 2 mg + 48 cc PNSS → Syringe 2: 2 cc from S1 + 8 cc PNSS. Bolus conc: 0.008 mg/cc (8 mcg/cc).
 
 Notes: First-line vasopressor in septic shock. Dose range 0.01–3 mcg/kg/min.
 
@@ -134,7 +134,7 @@ Example: 0.2 mcg/kg/min for a 70 kg patient, using 5 mg in 250 mL (20 mcg/mL), r
 | 50 mL | Quadro | 4 mg | 46 mL | 80 mcg/mL | 10.5 mL/hr |
 | 50 mL | Penta | 5 mg | 45 mL | 100 mcg/mL | 8.4 mL/hr |
 
-Bolus: Bolus: 1 amp = 1,000 units.
+Bolus: Bolus: 1 amp = 1 mg (1,000 mcg).
 Syringe 1: 1 amp + 10 cc PNSS (1:10,000)
 Syringe 2: 1 cc from S1 + 10 cc PNSS (1:100,000)
 Syringe 3: 5 cc from S2 + 5 cc PNSS (1:200,000)

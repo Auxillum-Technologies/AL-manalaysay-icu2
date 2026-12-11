@@ -91,7 +91,7 @@ const DRUGS = {
     weightBased: true,
     formulaType: 'weightPerMin',
     doseRange: { min: 0.01, max: 3 },
-    bolus: 'Syringe 1: Norepinephrine 2 mg + 48 cc PNSS → Syringe 2: 2 cc from S1 + 8 cc PNSS. Bolus conc: 0.0008 mg/cc.',
+    bolus: 'Syringe 1: Norepinephrine 2 mg + 48 cc PNSS → Syringe 2: 2 cc from S1 + 8 cc PNSS. Bolus conc: 0.008 mg/cc (8 mcg/cc).',
     concentrations: {
       '50cc': [
         { label: 'Single', drugMg: 4.0, drugVol: 4, diluent: 46, totalVol: 50, concMcgPerCc: 80, concNote: '4 mg (4 cc) + 46 cc PNSS (80 mcg/cc)' },
@@ -131,7 +131,7 @@ const DRUGS = {
     weightBased: true,
     formulaType: 'weightPerMin',
     doseRange: { min: 0.1, max: 0.9 },
-    bolus: 'Bolus: 1 amp = 1,000 units.\nSyringe 1: 1 amp + 10 cc PNSS (1:10,000)\nSyringe 2: 1 cc from S1 + 10 cc PNSS (1:100,000)\nSyringe 3: 5 cc from S2 + 5 cc PNSS (1:200,000)',
+    bolus: 'Bolus: 1 amp = 1 mg (1,000 mcg).\nSyringe 1: 1 amp + 10 cc PNSS (1:10,000)\nSyringe 2: 1 cc from S1 + 10 cc PNSS (1:100,000)\nSyringe 3: 5 cc from S2 + 5 cc PNSS (1:200,000)',
     concentrations: {
       '250cc': [
         { label: 'Single', drugMg: 5, drugVol: 5, diluent: 245, totalVol: 250, concMcgPerCc: 20 },
