@@ -3,7 +3,8 @@
    AI Pharmacy Assistant API (POST /api/chat)
    - Runs as a Vercel Node function and inside server.js locally.
    - Calls OpenRouter (default model: Meta Muse Ember 1.1).
-   - Optional Jev gate (TypeSafe) screens each question first.
+   - Basic medication questions are answered first from the drug guide (lib/drug-reference.js).
+   - Optional Jev gate (TypeSafe) screens each remaining question.
    - Keeps all API keys on the server.
    - Grounds the model in the app's own PHARMACY_KB (chatbot.js).
    - Streams plain text back to the browser.
@@ -12,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { answerBasicInquiry } = require('../lib/drug-reference');
 
 const API_URL = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, '') + '/chat/completions';
 const MODEL = process.env.CHAT_MODEL || 'meta/muse-ember-1.1';
@@ -234,13 +236,6 @@ async function handler(req, res) {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) return sendJson(res, 503, { error: 'AI assistant is not configured' });
-
-  if (isRateLimited(clientIp(req))) {
-    return sendJson(res, 429, { error: 'Too many questions. Please wait a few minutes.' });
-  }
-
   let messages;
   try {
     messages = sanitizeMessages((await readJsonBody(req)).messages);
@@ -248,6 +243,17 @@ async function handler(req, res) {
     messages = null;
   }
   if (!messages) return sendJson(res, 400, { error: 'Invalid chat request' });
+
+  // Reference first: a basic medication question is answered from the guide, with no Jev call and no model call.
+  const reference = answerBasicInquiry(messages[messages.length - 1].content);
+  if (reference) return sendPlainText(res, reference);
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return sendJson(res, 503, { error: 'AI assistant is not configured' });
+
+  if (isRateLimited(clientIp(req))) {
+    return sendJson(res, 429, { error: 'Too many questions. Please wait a few minutes.' });
+  }
 
   const screen = await screenWithJev(messages);
   if (screen && screen.offTopic) return sendPlainText(res, OFF_TOPIC_REPLY);

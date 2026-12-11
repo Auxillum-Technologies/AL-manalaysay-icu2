@@ -130,7 +130,7 @@ test('POST streams model text and never forwards the key to the browser', async 
   };
   try {
     const res = fakeRes();
-    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Norepinephrine dose?' }] }, '10.0.0.2'), res);
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.0.0.2'), res);
     assert.equal(res.statusCode, 200);
     assert.match(res.body, /^\*\*Answer\*\*/);
     assert.match(res.body, /cut short/);
@@ -143,7 +143,7 @@ test('POST streams model text and never forwards the key to the browser', async 
     assert.equal(payload.stream, true);
     assert.equal(payload.messages[0].role, 'system');
     assert.match(payload.messages[0].content, /Heparin/);
-    assert.equal(payload.messages[1].content, 'Norepinephrine dose?');
+    assert.equal(payload.messages[1].content, 'Furosemide dose?');
   } finally {
     global.fetch = realFetch;
     delete process.env.OPENROUTER_API_KEY;
@@ -160,14 +160,20 @@ test('POST with an invalid body returns 400', async () => {
 
 test('rate limit returns 429 after 5 requests from one address', async () => {
   process.env.OPENROUTER_API_KEY = 'test-key';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' });
   const statuses = [];
-  for (let i = 0; i < 6; i++) {
-    const res = fakeRes();
-    await handler(fakeReq('POST', { messages: 'bad' }, '10.0.0.9'), res);
-    statuses.push(res.statusCode);
+  try {
+    for (let i = 0; i < 6; i++) {
+      const res = fakeRes();
+      await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.0.0.9'), res);
+      statuses.push(res.statusCode);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
   }
-  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 429]);
-  delete process.env.OPENROUTER_API_KEY;
+  assert.deepEqual(statuses, [502, 502, 502, 502, 502, 429]);
 });
 
 test('AI markdown escapes HTML from the model', () => {
