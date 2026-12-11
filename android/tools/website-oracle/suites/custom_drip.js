@@ -1,0 +1,113 @@
+// Scenarios for the Custom Drip calculator (renderCustomDripPanel, recalculateCustomDrip).
+//
+// Two page facts live outside the panel HTML string, so this suite puts them in the lines:
+// - recalculateCustomDrip hides the weight group (style.display = 'none') for a dose unit
+//   without /kg/; a hidden group shows no text.
+// - the dose unit 'change' listener writes the new unit into the dose field suffix.
+// The "actions" field records each onclick and each select option as the app action
+// setBasicInput("id=value"), so the app test can check its choices.
+'use strict';
+
+const { htmlLines } = require('../text');
+const { actions: clickActions } = require('./fentanyl');
+
+function visibleLines(o) {
+  let html = o.pageHtml();
+  const suffix = o.has('customDoseUnitSuffix') ? o.text('customDoseUnitSuffix') : '';
+  if (suffix) {
+    html = html.replace(/(<span[^>]*id="customDoseUnitSuffix"[^>]*>)[^<]*(<\/span>)/, `$1${suffix}$2`);
+  }
+  if (o.style('customWeightGroup').display === 'none') {
+    const start = html.indexOf('<div class="input-group" id="customWeightGroup">');
+    const end = html.indexOf('<!-- Mode Specific Computation -->');
+    if (start < 0 || end < start) throw new Error('custom drip weight group not found');
+    html = html.slice(0, start) + html.slice(end);
+  }
+  return htmlLines(html);
+}
+
+function actions(o) {
+  const out = clickActions(o).map(a => JSON.stringify(a));
+  const html = o.pageHtml();
+  for (const id of ['customDrugUnit', 'customDoseUnit']) {
+    const start = html.indexOf(`id="${id}"`);
+    const body = html.slice(start, html.indexOf('</select>', start));
+    for (const m of body.matchAll(/<option value="([^"]*)"/g)) out.push(JSON.stringify(['setBasicInput', `${id}=${m[1]}`]));
+  }
+  return [...new Set(out)].sort().map(s => JSON.parse(s));
+}
+
+const DRUG_UNITS = ['mg', 'mcg', 'g', 'units'];
+const DOSE_UNITS = ['mcg/kg/min', 'mcg/kg/hr', 'mg/kg/min', 'mg/kg/hr', 'mcg/min', 'mcg/hr', 'mg/min', 'mg/hr',
+  'units/hr', 'units/kg/hr'];
+
+exports.scenarios = ({ rng }) => {
+  const r = rng(5179);
+  const open = ['call', 'openCalculator', 'customDrip'];
+  const reverse = ['call', 'setCalcMode', 'rateToDose'];
+  const forward = ['call', 'setCalcMode', 'doseToRate'];
+  const out = [];
+  const add = (name, steps, withActions) =>
+    out.push({ name, steps, extra: o => (withActions ? { lines: visibleLines(o), actions: actions(o) } : { lines: visibleLines(o) }) });
+
+  add('custom open', [open], true);
+  add('custom open reverse', [open, reverse], true);
+
+  // Every drug unit with every dose unit, in both modes: the units check, the weight
+  // group, and both results.
+  for (const u of DRUG_UNITS) {
+    for (const d of DOSE_UNITS) {
+      const base = [open, ['set', 'customDrugAmount', '200'], ['set', 'customDrugUnit', u],
+        ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', d], ['set', 'calcWeight', '70']];
+      add(`custom ${u} ${d} dose`, [...base, ['set', 'calcDose', '5']]);
+      add(`custom ${u} ${d} rate`, [...base, reverse, ['set', 'calcRate', '12.5']]);
+    }
+  }
+
+  // Each blank or invalid input stops the result at its own check.
+  add('custom amount only', [open, ['set', 'customDrugAmount', '50']]);
+  add('custom no weight', [open, ['set', 'customDrugAmount', '400'], ['set', 'customTotalVol', '250'],
+    ['set', 'calcDose', '5']]);
+  add('custom zero weight', [open, ['set', 'customDrugAmount', '400'], ['set', 'customTotalVol', '250'],
+    ['set', 'calcWeight', '0'], ['set', 'calcDose', '5']]);
+  add('custom no weight not needed', [open, ['set', 'customDrugAmount', '400'], ['set', 'customTotalVol', '250'],
+    ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '5']]);
+  add('custom mismatch before dose', [open, ['set', 'customDrugAmount', '25000'], ['set', 'customDrugUnit', 'units'],
+    ['set', 'customTotalVol', '500']]);
+
+  // The inputs stay in state across a mode change and across a new open.
+  add('custom mode change keeps inputs', [open, ['set', 'customDrugAmount', '4'], ['set', 'customDrugUnit', 'mg'],
+    ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '8'], reverse,
+    ['set', 'calcRate', '30'], forward]);
+  add('custom reopen keeps inputs', [open, ['set', 'customDrugAmount', '1'], ['set', 'customDrugUnit', 'g'],
+    ['set', 'customTotalVol', '100'], ['set', 'customDoseUnit', 'mg/hr'], ['set', 'calcDose', '20'],
+    ['call', 'openCalculator', 'fentanyl'], open]);
+
+  // Random inputs with edge values.
+  const amounts = ['', '0', '1', '2.5', '200', '400', '25000', '0.25', '-3'];
+  const vols = ['', '0', '50', '100', '250', '500', '33.3', '-1'];
+  const weights = ['', '0', '3.5', '58.25', '70', '120'];
+  const values = ['', '0', '0.05', '1', '2.5', '5', '12.5', '100', '0.333'];
+  for (let i = 0; i < 70; i++) {
+    const unit = r.pick(DRUG_UNITS);
+    const steps = [open];
+    if (r.chance(0.4)) steps.push(reverse);
+    steps.push(['set', 'customDrugAmount', r.pick(amounts)]);
+    if (r.chance(0.8)) steps.push(['set', 'customDrugUnit', unit]);
+    steps.push(['set', 'customTotalVol', r.pick(vols)]);
+    if (r.chance(0.8)) {
+      const matching = DOSE_UNITS.filter(d => (unit === 'units') === d.startsWith('units'));
+      steps.push(['set', 'customDoseUnit', r.chance(0.85) ? r.pick(matching) : r.pick(DOSE_UNITS)]);
+    }
+    if (r.chance(0.8)) steps.push(['set', 'calcWeight', r.pick(weights)]);
+    steps.push(['set', 'calcDose', r.pick(values)]);
+    steps.push(['set', 'calcRate', r.pick(values)]);
+    if (r.chance(0.2)) {
+      steps.push(r.chance(0.5) ? forward : reverse);
+      steps.push(['set', 'calcDose', r.pick(values)]);
+      steps.push(['set', 'calcRate', r.pick(values)]);
+    }
+    add(`custom mixed #${i}`, steps);
+  }
+  return out;
+};
