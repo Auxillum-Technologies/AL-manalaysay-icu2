@@ -64,7 +64,9 @@ mod android {
         let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.map_err(|e| e.to_string())?;
         let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
         let activity = unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
-        let result = share(&mut env, &activity, path, mime, title);
+        // The UI thread stays attached to the VM, so local references live until the app ends.
+        // A local frame frees the references that share() creates (about 20) when it returns.
+        let result = env.with_local_frame(64, |env| share(env, &activity, path, mime, title));
         if env.exception_check().unwrap_or(false) {
             let _ = env.exception_describe();
             let _ = env.exception_clear();

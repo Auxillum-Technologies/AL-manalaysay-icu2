@@ -195,7 +195,9 @@ export component BlockView inherits VerticalLayout {
     if block.kind == "range": VerticalLayout {
         spacing: 4px;
         accessible-role: progress-indicator;
-        accessible-label: "Dose in the usual range";
+        // Neutral text: the value stops at 0% and 100%, and the notice above the bar says
+        // whether the dose is outside the range.
+        accessible-label: "Dose position between " + block.min-label + " and " + block.max-label;
         accessible-value: Math.round(block.percent) + "%";
         Rectangle {
             height: 10px;
@@ -326,13 +328,15 @@ export component BlockView inherits VerticalLayout {
                     width: flick.content-width;
                     accessible-role: table;
                     accessible-label: block.title;
-                    Rectangle {
+                    if block.headers.length > 0: Rectangle {
                         background: Theme.tint;
                         border-radius: 6px;
                         HorizontalLayout {
                             padding: 6px;
+                            spacing: 8px;
                             for h in block.headers: Text {
-                                width: (flick.content-width - 12px) / max(1, block.headers.length);
+                                // Row width less the padding and the gaps, shared by the columns.
+                                width: (flick.content-width - 12px - (block.headers.length - 1) * 8px) / max(1, block.headers.length);
                                 text: h;
                                 color: Theme.primary-text;
                                 font-size: 13px;
@@ -348,12 +352,20 @@ export component BlockView inherits VerticalLayout {
                         background: Math.mod(ri, 2) == 1 ? Theme.page : Theme.surface;
                         HorizontalLayout {
                             padding: 6px;
-                            for c in r.cells: Text {
-                                width: (flick.content-width - 12px) / max(1, r.cells.length);
+                            spacing: 8px;
+                            // Columns follow the header. A row with fewer cells than headers lets its
+                            // first cell span the missing columns, as the website's colspan does
+                            // (PCWP spans Chamber and Systolic; its value is under Diastolic).
+                            for c[ci] in r.cells: Text {
+                                property <int> columns: block.headers.length > 0 ? block.headers.length : r.cells.length;
+                                property <length> column: (flick.content-width - 12px - (columns - 1) * 8px) / max(1, columns);
+                                property <int> span: ci == 0 ? max(1, columns - r.cells.length + 1) : 1;
+                                width: column * span + (span - 1) * 8px;
                                 text: c;
                                 color: Theme.text;
                                 font-size: 13px;
                                 wrap: word-wrap;
+                                vertical-alignment: center;
                                 accessible-role: text;
                                 accessible-label: self.text;
                             }

@@ -9,8 +9,12 @@ use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{UiBlock, UiCells, UiChoice, UiChoiceRow, UiPair, UiStep};
 
-/// Text for the screen: the icons (emoji) are left out, because the app shows tone colours.
+/// Text for the screen: the icons (emoji) are left out, because the app shows tone colours,
+/// and the arrows are written as words.
 pub fn display(s: &str) -> String {
+    // Roboto has no arrow glyphs, and Android 8 finds no fallback font for them: write the
+    // arrows as words. The whitespace join below removes the extra spaces.
+    let s = s.replace('\u{2192}', " to ").replace('\u{2194}', " / ");
     let out: String = s
         .chars()
         .filter(|&c| {
@@ -45,7 +49,8 @@ fn tone(t: Tone) -> i32 {
 }
 
 /// The value that a number field shows. While the user types, the field keeps the typed
-/// text (for example "5," or "0.") as long as it gives the same stored value.
+/// text (for example "0." or "25,000", which stores nothing) as long as it gives the same
+/// stored value.
 pub fn field_text(id: &str, stored: &str, typed: &HashMap<String, String>) -> String {
     match typed.get(id) {
         Some(t) if sanitize(t) == stored => t.clone(),
@@ -56,7 +61,7 @@ pub fn field_text(id: &str, stored: &str, typed: &HashMap<String, String>) -> St
 /// The same rule as `Session::set_field` for a number field.
 pub fn sanitize(text: &str) -> String {
     if icudrip_core::js::is_filled(text) {
-        text.trim().replace(',', ".")
+        text.trim().to_string()
     } else {
         String::new()
     }
@@ -103,6 +108,13 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut out = Vec::with_capacity(page.len());
     for b in page {
+        // A table with a header and no rows (the Quick Reference formula list) only labels the
+        // cards below it; on a phone the cards are full width, so the header is left out.
+        if let Block::Table { rows, .. } = b {
+            if rows.is_empty() {
+                continue;
+            }
+        }
         let mut u = match b {
             Block::Title(t) => UiBlock { title: ss(t), ..empty("title") },
             Block::Text { text, tone: t } => UiBlock { text: ss(text), tone: tone(*t), ..empty("text") },
@@ -181,7 +193,12 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
             },
             Block::Table { title, headers, rows } => UiBlock {
                 title: ss(title.as_deref().unwrap_or("")),
-                headers: model(headers.iter().map(|h| ss(h)).collect()),
+                // No header row when every header is empty (the pupil scale).
+                headers: model(if headers.iter().all(|h| h.trim().is_empty()) {
+                    Vec::new()
+                } else {
+                    headers.iter().map(|h| ss(h)).collect()
+                }),
                 cells: model(rows.iter().map(|r| UiCells { cells: model(r.iter().map(|c| ss(c)).collect()) }).collect()),
                 column_width: 110.0,
                 ..empty("table")
@@ -257,8 +274,9 @@ mod tests {
     #[test]
     fn typed_text_stays_while_it_gives_the_same_value() {
         let mut typed = HashMap::new();
-        typed.insert("calcDose".to_string(), "5,".to_string());
-        assert_eq!(field_text("calcDose", "5.", &typed), "5,");
+        // A comma number stores nothing (as in the browser), and the field keeps the text.
+        typed.insert("calcDose".to_string(), "25,000".to_string());
+        assert_eq!(field_text("calcDose", "", &typed), "25,000");
         typed.insert("calcDose".to_string(), "0.".to_string());
         assert_eq!(field_text("calcDose", "0.", &typed), "0.");
         // A preset button changed the stored value: the field shows the new value.
@@ -270,5 +288,76 @@ mod tests {
         assert_eq!(display("📊 View Full Bedside Dosing Table"), "View Full Bedside Dosing Table");
         assert_eq!(display("⚠️ Exceeds typical max"), "Exceeds typical max");
         assert_eq!(display("K⁺ Deficit"), "K⁺ Deficit");
+    }
+
+    #[test]
+    fn quick_reference_tables_drop_empty_headers_and_header_only_tables() {
+        let page = icudrip_core::quickref::QuickRef::new().page();
+        let tables: Vec<UiBlock> =
+            blocks(&page, &HashMap::new()).into_iter().filter(|u| u.kind == "table").collect();
+        // Every table on screen has rows.
+        assert!(tables.iter().all(|t| t.cells.row_count() > 0));
+        // The formula list header (Formula, Core Equation, Launch) is not on screen.
+        assert!(!tables.iter().any(|t| t.headers.iter().any(|h| h == "Core Equation")));
+        // The pupil scale has no header row; the Swan-Ganz table keeps its header.
+        let pupil = tables.iter().find(|t| t.cells.iter().any(|r| r.cells.iter().any(|c| c == "8"))).unwrap();
+        assert_eq!(pupil.headers.row_count(), 0);
+        assert!(tables.iter().any(|t| t.headers.iter().any(|h| h == "Chamber")));
+    }
+
+    /// Every text of a converted block, nested rows included.
+    fn texts(u: &UiBlock) -> Vec<String> {
+        let mut v: Vec<String> = [&u.title, &u.text, &u.label, &u.suffix, &u.placeholder, &u.value, &u.a11y]
+            .iter()
+            .map(|x| x.to_string())
+            .collect();
+        v.extend([u.min_label.to_string(), u.max_label.to_string(), u.unit.to_string()]);
+        for row in u.choice_rows.iter() {
+            for c in row.items.iter() {
+                v.extend(c.lines.iter().map(|l| l.to_string()));
+            }
+        }
+        for p in u.pairs.iter() {
+            v.extend([p.label.to_string(), p.value.to_string()]);
+        }
+        for st in u.steps.iter() {
+            v.extend([st.title.to_string(), st.description.to_string(), st.math.to_string()]);
+        }
+        v.extend(u.headers.iter().map(|h| h.to_string()));
+        for r in u.cells.iter() {
+            v.extend(r.cells.iter().map(|c| c.to_string()));
+        }
+        v
+    }
+
+    // Roboto, the Android system font, has no glyph for these. Android 8 finds no fallback
+    // font for them, so the screen showed an empty box ("Dose \u{25A1} Rate").
+    const NO_GLYPH: [char; 2] = ['\u{2192}', '\u{2194}'];
+
+    #[test]
+    fn no_screen_text_needs_a_glyph_that_roboto_lacks() {
+        use icudrip_core::data::DRUGS;
+        use icudrip_core::session::Session;
+        let mut shown: Vec<String> = Vec::new();
+        for d in DRUGS {
+            shown.extend(icudrip_core::catalog::card_lines(d).iter().map(|l| display(l)));
+            for mode in ["doseToRate", "rateToDose"] {
+                let mut s = Session::new();
+                assert!(s.open(d.key));
+                assert!(s.act("setCalcMode", mode));
+                shown.extend(s.header().unwrap().iter().map(|h| display(h)));
+                for u in blocks(&s.page(), &HashMap::new()) {
+                    shown.extend(texts(&u));
+                }
+            }
+        }
+        for u in blocks(&icudrip_core::quickref::QuickRef::new().page(), &HashMap::new()) {
+            shown.extend(texts(&u));
+        }
+        let bad: Vec<&String> = shown.iter().filter(|t| t.contains(NO_GLYPH)).collect();
+        assert!(bad.is_empty(), "text with no Roboto glyph: {:?}", &bad[..bad.len().min(5)]);
+        // The arrow is read as "to", and the two-way arrow as "/".
+        assert_eq!(display("Dose \u{2192} Rate"), "Dose to Rate");
+        assert_eq!(display("Fentanyl Citrate (mL \u{2194} mcg)"), "Fentanyl Citrate (mL / mcg)");
     }
 }

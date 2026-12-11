@@ -348,6 +348,9 @@ mod home {
     use icudrip_core::data::CATEGORIES;
 
     pub fn refresh(ui: &MainWindow, app: &App) {
+        // The search box shows the query that filters the list, also after Back rebuilds the
+        // home screen (the website keeps the typed text in its search input).
+        ui.set_search_text(app.catalog.search_query().into());
         let selected = app.catalog.selected_category();
         let categories: Vec<UiChoice> = CATEGORIES
             .iter()
