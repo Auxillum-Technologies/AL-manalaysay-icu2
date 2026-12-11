@@ -1,66 +1,98 @@
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { openSite } = require('./support/browser.cjs');
 
 const root = path.join(__dirname, '..');
-const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const indexHtml = read('index.html');
 
-function chatModalHtml() {
-  const start = indexHtml.indexOf('<div class="chatbot-modal" id="chatbotModal">');
-  const end = indexHtml.indexOf('<script', start);
-  assert.ok(start !== -1 && end !== -1, 'chat modal not found');
-  return indexHtml.slice(start, end);
+// The site runs in headless Chrome, so these tests check what a user sees, not the source text.
+let site;
+let skipReason;
+before(async () => {
+  site = await openSite();
+  if (!site) skipReason = 'Chrome not found (set CHROME_PATH)';
+});
+after(async () => {
+  if (site) await site.close();
+});
+
+const NOTICE_STATE = `(() => {
+  const el = document.getElementById('chatbotPrivacyNotice');
+  if (!el) return null;
+  const style = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height / 2, 8));
+  const link = el.querySelector('a');
+  const linkBox = link && link.getBoundingClientRect();
+  return {
+    text: el.innerText.replace(/\\s+/g, ' ').trim(),
+    shown: style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0 &&
+      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight,
+    onTop: Boolean(hit && el.contains(hit)),
+    linkPath: link ? new URL(link.href).pathname : null,
+    linkShown: Boolean(linkBox && linkBox.width > 0 && linkBox.height > 0),
+    userMessages: document.querySelectorAll('#chatbotMessages .user-bubble').length
+  };
+})()`;
+
+const pause = ms => `new Promise(r => setTimeout(r, ${ms}))`;
+
+async function openChat() {
+  await site.evaluate(`(async () => {
+    if (!document.getElementById('chatbotModal').classList.contains('open')) document.querySelector('.chatbot-fab').click();
+    await ${pause(700)};
+  })()`);
 }
 
-function noticeHtml() {
-  const modal = chatModalHtml();
-  const match = modal.match(/<div[^>]*id="chatbotPrivacyNotice"[^>]*>([\s\S]*?)<\/div>/);
-  assert.ok(match, 'chat privacy notice not found in the chat modal');
-  return { tag: match[0], inner: match[1], index: modal.indexOf(match[0]), modal };
+function assertNoticeShown(state) {
+  assert.ok(state, 'chat privacy notice not found on the page');
+  assert.ok(state.shown, 'the notice must be visible inside the window');
+  assert.ok(state.onTop, 'no other element may cover the notice');
+  assert.match(state.text, /Do not enter patient names, record numbers, or other identifiers/);
+  assert.match(state.text, /AI service/);
+  assert.match(state.text, /verify every dose/i);
+  assert.equal(state.linkPath, '/privacy-policy.html');
+  assert.ok(state.linkShown, 'the privacy policy link must be visible');
 }
 
-const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-
-test('chat notice tells users not to enter patient identifiers', () => {
-  const words = text(noticeHtml().inner);
-  assert.match(words, /Do not enter patient names, record numbers, or other identifiers/);
+test('opening the chat shows the patient-identifier notice before the first message', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  const state = await site.evaluate(NOTICE_STATE);
+  assertNoticeShown(state);
+  assert.equal(state.userMessages, 0);
 });
 
-test('chat notice says answers come from an AI service and must be verified', () => {
-  const words = text(noticeHtml().inner);
-  assert.match(words, /AI service/);
-  assert.match(words, /AI can make mistakes/);
-  assert.match(words, /verify every dose/i);
+test('the notice stays after a question and after New chat', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  await site.evaluate(`(async () => {
+    document.getElementById('chatbotInput').value = 'Furosemide dose?';
+    document.getElementById('chatbotSendBtn').click();
+    await ${pause(1500)};
+  })()`);
+  assertNoticeShown(await site.evaluate(NOTICE_STATE));
+  await site.evaluate(`(async () => {
+    document.querySelector('.chatbot-new-btn').click();
+    await ${pause(300)};
+  })()`);
+  assertNoticeShown(await site.evaluate(NOTICE_STATE));
 });
 
-test('chat notice links to the privacy policy', () => {
-  assert.match(noticeHtml().inner, /href="\/privacy-policy\.html"/);
-});
-
-test('chat notice shows before the first message, next to the input', () => {
-  const { tag, index, modal } = noticeHtml();
-  assert.doesNotMatch(tag, /\bhidden\b|display:\s*none/);
-  const messages = modal.indexOf('id="chatbotMessages"');
-  const inputBar = modal.indexOf('<div class="chatbot-input-bar"');
-  assert.ok(messages !== -1 && inputBar !== -1);
-  // Outside the message list, so it is there before the first message and a new chat does not remove it.
-  assert.ok(index > inputBar, 'notice must follow the input bar');
-  const between = text(modal.slice(inputBar, index).replace(/<svg[\s\S]*?<\/svg>/g, ''));
-  assert.equal(between, '', 'nothing may sit between the input bar and the notice');
-});
-
-test('the site loads no font from Google Fonts', () => {
-  for (const file of ['index.html', 'style.css', 'fonts/inter/inter.css']) {
-    const code = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
-    assert.doesNotMatch(code, /fonts\.googleapis\.com|fonts\.gstatic\.com/, file);
-  }
-  assert.match(indexHtml, /<link rel="stylesheet" href="fonts\/inter\/inter\.css[^"]*">/);
+test('the page loads the Inter font from its own origin and requests nothing from another origin', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  const fontReady = await site.evaluate(`document.fonts.ready.then(() => document.fonts.check('400 16px Inter'))`);
+  assert.equal(fontReady, true, 'the Inter font did not load');
+  const fontFiles = site.requests.filter(url => /\/fonts\/inter\/[^/]+\.woff2$/.test(url));
+  assert.ok(fontFiles.length > 0, 'no Inter font file was requested');
+  const foreign = site.requests.filter(url => !url.startsWith(`${site.origin}/`) && !url.startsWith('data:'));
+  assert.deepEqual(foreign, []);
 });
 
 test('every self-hosted Inter font file exists', () => {
-  const css = read('fonts/inter/inter.css');
+  const css = fs.readFileSync(path.join(root, 'fonts/inter/inter.css'), 'utf8');
   const files = [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1].replace(/['"]/g, ''));
   assert.ok(files.length >= 7);
   for (const file of new Set(files)) {

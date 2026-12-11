@@ -29,9 +29,21 @@ function fakeRes() {
   return res;
 }
 
-// Vercel puts the client address in x-real-ip (https://vercel.com/docs/headers/request-headers#x-real-ip).
+// Outside Vercel (server.js) the client address is the socket address.
 function fakeReq(method, body, ip = '10.0.0.1', extraHeaders = {}) {
-  return { method, body, headers: { 'x-real-ip': ip, ...extraHeaders }, socket: {} };
+  return { method, body, headers: { ...extraHeaders }, socket: { remoteAddress: ip } };
+}
+
+// Runs fn as on Vercel, which sets the VERCEL system environment variable.
+async function onVercel(fn) {
+  const before = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  try {
+    return await fn();
+  } finally {
+    if (before === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = before;
+  }
 }
 
 function sseBody(events) {
@@ -288,8 +300,11 @@ const { clientIp, isRateLimited, rateHits } = handler._internal;
 const INPUT_MAXLENGTH = Number(
   fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').match(/id="chatbotInput"[^>]*maxlength="(\d+)"/)[1]
 );
-// Upper limit for the conversation text sent to the model, decided for this change: 8 questions of full length.
-const CONVERSATION_LIMIT = 8 * INPUT_MAXLENGTH;
+// Upper limit for the conversation text sent to the model, as the privacy policy (section 1.3) publishes it.
+const CONVERSATION_LIMIT = Number(
+  fs.readFileSync(path.join(__dirname, '..', 'privacy-policy.html'), 'utf8')
+    .match(/at most ([\d,]+) characters for the whole chat/)[1].replace(/,/g, '')
+);
 
 let nextTestAddress = 1;
 async function postWithModelDouble(messages, req) {
@@ -310,21 +325,42 @@ async function postWithModelDouble(messages, req) {
   }
 }
 
-test('client address comes from x-real-ip, not a client-supplied x-forwarded-for', () => {
+test('on Vercel the client address comes from x-real-ip, not a client-supplied x-forwarded-for', async () => {
   const req = { headers: { 'x-real-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1, 203.0.113.7' }, socket: { remoteAddress: '10.9.9.9' } };
-  assert.equal(clientIp(req), '203.0.113.7');
+  assert.equal(await onVercel(() => clientIp(req)), '203.0.113.7');
 });
 
-test('without x-real-ip the socket address is used, never x-forwarded-for', () => {
-  const req = { headers: { 'x-forwarded-for': '198.51.100.1' }, socket: { remoteAddress: '127.0.0.1' } };
+test('outside Vercel a client-supplied x-real-ip is ignored and the socket address is used', () => {
+  const req = { headers: { 'x-real-ip': '203.0.113.7' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(process.env.VERCEL, undefined);
   assert.equal(clientIp(req), '127.0.0.1');
 });
 
-test('a new x-forwarded-for value on each request does not reset the rate limit', async () => {
+test('without x-real-ip the socket address is used, never x-forwarded-for', async () => {
+  const req = { headers: { 'x-forwarded-for': '198.51.100.1' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(clientIp(req), '127.0.0.1');
+  assert.equal(await onVercel(() => clientIp(req)), '127.0.0.1');
+});
+
+test('on Vercel a new x-forwarded-for value on each request does not reset the rate limit', async () => {
+  const statuses = await onVercel(async () => {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, `10.3.1.${i}`,
+        { 'x-real-ip': '10.3.0.1', 'x-forwarded-for': `198.51.100.${i}` });
+      const { res } = await postWithModelDouble(null, req);
+      out.push(res.statusCode);
+    }
+    return out;
+  });
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+});
+
+test('outside Vercel a new x-real-ip value on each request does not reset the rate limit', async () => {
   const statuses = [];
   for (let i = 0; i < 6; i++) {
-    const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.3.0.1',
-      { 'x-forwarded-for': `198.51.100.${i}` });
+    const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.3.2.1',
+      { 'x-real-ip': `198.51.100.${i}` });
     const { res } = await postWithModelDouble(null, req);
     statuses.push(res.statusCode);
   }
@@ -350,6 +386,19 @@ test('many user messages in a row cannot make a question longer than the input l
   const toModel = sent[0].messages.filter(m => m.role !== 'system');
   assert.equal(toModel.length, 1);
   assert.ok(toModel[0].content.length <= INPUT_MAXLENGTH, `question sent was ${toModel[0].content.length} characters`);
+});
+
+test('a merged user turn at the input limit still sends the newest question to the model', async () => {
+  const newest = 'NEWEST QUESTION: how should we titrate when MAP stays low after two hours?';
+  const messages = [
+    { role: 'user', content: 'x'.repeat(INPUT_MAXLENGTH) },
+    { role: 'user', content: newest }
+  ];
+  const { sent } = await postWithModelDouble(messages);
+  const toModel = sent[0].messages.filter(m => m.role !== 'system');
+  assert.equal(toModel.length, 1);
+  assert.ok(toModel[0].content.length <= INPUT_MAXLENGTH, `question sent was ${toModel[0].content.length} characters`);
+  assert.ok(toModel[0].content.endsWith(newest), 'the newest question must reach the model');
 });
 
 test('the conversation sent to the model is capped and keeps the latest question', async () => {
