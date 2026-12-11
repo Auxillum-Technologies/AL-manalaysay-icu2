@@ -144,26 +144,19 @@ impl Session {
         Session::default()
     }
 
-    /// The website `openCalculator(key)`: each drug starts with blank inputs and default units.
+    /// The website `openCalculator(key)`, with one deliberate difference: every input resets.
+    /// The website keeps the Custom Drip amount, drug unit, total volume and dose unit, the
+    /// heparin mode, and the fentanyl concentration. The app resets them too (captain decision
+    /// O2, 2026-12-11: no typed value carries over, because a kept mg/mcg unit can give a
+    /// 1000x error). Only the formula steps toggle, which is not an input, stays.
     /// Returns false when there is no drug with this key.
     pub fn open(&mut self, key: &str) -> bool {
         let Some(drug) = crate::model::drug(key) else { return false };
-        let s = &mut self.state;
-        s.calc_mode = CalcMode::DoseToRate;
-        s.dose.clear();
-        s.rate.clear();
-        s.weight.clear();
-        s.preset_custom_vol.clear();
-        s.preset_custom_amt.clear();
-        s.lab_value.clear();
-        s.base_deficit.clear();
-        s.iv_start.clear();
-        s.iv_custom_volume.clear();
-        s.iv_drip_set = "15".into();
-        s.basic_units = BasicUnits::default();
-        s.patient_type = PatientType::Adult;
-        s.selected_volume = drug.volumes.first().map(|v| v.key).unwrap_or("250cc").to_string();
-        s.selected_conc = ConcSelection::Index(0);
+        self.state = State {
+            selected_volume: drug.volumes.first().map(|v| v.key).unwrap_or("250cc").to_string(),
+            show_formula_breakdown: self.state.show_formula_breakdown,
+            ..State::default()
+        };
         self.drug = Some(drug);
         self.render_panel();
         true
@@ -202,7 +195,7 @@ impl Session {
         let Some(field) = self.fields.get_mut(id) else { return false };
         let value = match field.kind {
             FieldKind::Number if !js::is_filled(text) => String::new(),
-            FieldKind::Number => text.trim().replace(',', "."),
+            FieldKind::Number => text.trim().to_string(),
             FieldKind::DateTime | FieldKind::Select => text.to_string(),
         };
         field.value = value.clone();
@@ -336,5 +329,18 @@ mod tests {
         assert!(s.act("setCalcMode", "rateToDose"));
         assert!(s.act("setCalcMode", "doseToRate"));
         assert_eq!(s.field("basicPrescribedUnit"), Some("g"));
+    }
+
+    // Website: the inputs are <input type="number">. A browser number input gives an
+    // empty value for "25,000" or "70,5", so no result shows. Reading the comma as a
+    // decimal point would turn "25,000" units into 25 (1000 times too small).
+    #[test]
+    fn a_number_with_a_comma_stays_empty_as_in_the_browser() {
+        let mut s = Session::new();
+        assert!(s.open("dopamine"));
+        for text in ["25,000", "70,5", "1,5"] {
+            assert!(s.set_field("calcWeight", text));
+            assert_eq!(s.field("calcWeight"), Some(""), "{text}");
+        }
     }
 }

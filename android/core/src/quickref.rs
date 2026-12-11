@@ -117,7 +117,7 @@ impl QuickRef {
     /// panel has no such input.
     pub fn set_field(&mut self, id: &str, text: &str) -> bool {
         let Some(i) = QuickRef::index(id) else { return false };
-        self.values[i] = if keeps(text) { text.trim().replace(',', ".") } else { String::new() };
+        self.values[i] = if keeps(text) { text.trim().to_string() } else { String::new() };
         let v = self.number(id);
         // `isNaN(v) ? '' : formatNumber(...)`
         let conv = |f: f64, decimals: usize| if v.is_nan() { String::new() } else { js::format_number(f, decimals) };

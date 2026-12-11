@@ -1,6 +1,10 @@
 //! Parity with the website: each fixture scenario (made by
 //! android/tools/website-oracle/fixtures.js from the website app.js) replays its steps on
 //! the app session, and the screen text must equal the text of the website page.
+//!
+//! A scenario with an "app" record is a deliberate difference (a captain decision). The app
+//! must show the "app" page, which the oracle made from the website with the expected steps,
+//! and that page must differ from the website page.
 
 use std::fs;
 use std::path::Path;
@@ -46,14 +50,23 @@ fn first_difference(expected: &[String], actual: &[String]) -> String {
 pub fn check_scenario(sc: &Value) -> Result<(), String> {
     let steps = sc["steps"].as_array().unwrap();
     let s = replay(steps)?;
-    if let Some(header) = sc.get("header") {
+    let expect = match sc.get("app") {
+        Some(app) => {
+            if app.get("lines") == sc.get("lines") && app.get("header") == sc.get("header") {
+                return Err(format!("the recorded difference ({}) is not visible on the page", app["reason"]));
+            }
+            app
+        }
+        None => sc,
+    };
+    if let Some(header) = expect.get("header") {
         let expected: Vec<String> = header.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
         let actual: Vec<String> = s.header().map(|h| h.iter().map(|x| x.to_string()).collect()).unwrap_or_default();
         if expected != actual {
             return Err(format!("header: website {:?}, app {:?}", expected, actual));
         }
     }
-    if let Some(lines) = sc.get("lines") {
+    if let Some(lines) = expect.get("lines") {
         let expected: Vec<String> = lines.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
         // The weight warning above 300 kg is an app-only line (captain decision).
         let actual: Vec<String> =
@@ -62,7 +75,7 @@ pub fn check_scenario(sc: &Value) -> Result<(), String> {
             return Err(first_difference(&expected, &actual));
         }
     }
-    if let Some(marker) = sc.get("marker").and_then(Value::as_str) {
+    if let Some(marker) = expect.get("marker").and_then(Value::as_str) {
         let actual = s.page().iter().find_map(|b| match b {
             Block::RangeBar { percent, .. } => Some(format!("{}%", js::to_string(*percent))),
             _ => None,

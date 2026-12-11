@@ -9,6 +9,12 @@
 //   ["call", fn, ...args]   a website action, for example ["call", "setVolume", "100cc"]
 //   ["set", id, text]       the user types text into the field with this id
 // Args keep their JavaScript type here; the fixture records them as text.
+//
+// A scenario can record a deliberate difference of the app from the website:
+//   appDiffers: { reason, steps }
+// The runner also plays `steps` on a new website page and records that page under "app".
+// The app must show that page (not the website page) after the scenario steps. So the
+// expected app result still comes from the website code, never from the Rust code.
 
 'use strict';
 
@@ -36,10 +42,10 @@ function rng(seed) {
   };
 }
 
-function play(scenario) {
+function playSteps(scenarioSteps) {
   const o = createOracle();
   const steps = [];
-  for (const step of scenario.steps) {
+  for (const step of scenarioSteps) {
     if (step[0] === 'set') {
       const [, id, text] = step;
       // A field that the panel does not show cannot take text.
@@ -54,13 +60,29 @@ function play(scenario) {
       throw new Error(`unknown step ${step[0]}`);
     }
   }
-  const out = { name: scenario.name, steps };
+  return { o, steps };
+}
+
+// What the page shows: the header, the panel lines, the dose marker, and the suite extras.
+function record(scenario, o) {
+  const out = {};
   if (scenario.page !== false) {
     out.header = o.header().map(normalizeLine).filter(Boolean);
     out.lines = htmlLines(o.pageHtml());
     out.marker = o.has('doseMarker') ? (o.style('doseMarker').left || '0%') : null;
   }
   if (scenario.extra) Object.assign(out, scenario.extra(o));
+  return out;
+}
+
+function play(scenario) {
+  const { o, steps } = playSteps(scenario.steps);
+  const out = { name: scenario.name, steps, ...record(scenario, o) };
+  if (scenario.appDiffers) {
+    const { reason, steps: appSteps } = scenario.appDiffers;
+    const app = playSteps(appSteps);
+    out.app = { reason, steps: app.steps, ...record(scenario, app.o) };
+  }
   return out;
 }
 

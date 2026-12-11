@@ -42,6 +42,17 @@ exports.scenarios = ({ rng }) => {
     extra: o => ({ actions: actions(o) }),
   });
 
+  // The website keeps the concentration when Fentanyl opens again. The app resets it
+  // (captain decision O2, 2026-12-11). The app must show the website page of a fresh open.
+  out.push({
+    name: 'fentanyl reopen resets fentanylConc',
+    steps: [open, ['set', 'fentanylConc', '10'], ['call', 'openCalculator', 'dopamine'], open, ['set', 'fentanylVol', '5']],
+    appDiffers: {
+      reason: 'captain decision O2: every input resets when a calculator opens',
+      steps: [open, ['set', 'fentanylVol', '5']],
+    },
+  });
+
   // Every concentration preset with every volume preset, and with every dose preset.
   for (const c of concPresets) {
     for (const v of volPresets) {

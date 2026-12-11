@@ -79,9 +79,35 @@ exports.scenarios = ({ rng }) => {
   add('custom mode change keeps inputs', [open, ['set', 'customDrugAmount', '4'], ['set', 'customDrugUnit', 'mg'],
     ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '8'], reverse,
     ['set', 'calcRate', '30'], forward]);
-  add('custom reopen keeps inputs', [open, ['set', 'customDrugAmount', '1'], ['set', 'customDrugUnit', 'g'],
-    ['set', 'customTotalVol', '100'], ['set', 'customDoseUnit', 'mg/hr'], ['set', 'calcDose', '20'],
-    ['call', 'openCalculator', 'fentanyl'], open]);
+  // The website keeps these inputs when the calculator opens again. The app resets every
+  // input (captain decision O2, 2026-12-11: no typed value carries over; a kept mg/mcg unit
+  // is the 1000x risk of app.js:1066). One scenario per input: the input is set, another
+  // calculator opens, Custom Drip opens again, and the other inputs are typed again.
+  // The app must show the website page of a fresh open with the same typed inputs.
+  const reason = 'captain decision O2: every input resets when a calculator opens';
+  const away = ['call', 'openCalculator', 'fentanyl'];
+  const typed = {
+    customDrugAmount: ['set', 'customDrugAmount', '200'],
+    customDrugUnit: ['set', 'customDrugUnit', 'mcg'],
+    customTotalVol: ['set', 'customTotalVol', '250'],
+    customDoseUnit: ['set', 'customDoseUnit', 'mcg/min'],
+  };
+  const kept = {
+    customDrugAmount: ['set', 'customDrugAmount', '400'],
+    customDrugUnit: ['set', 'customDrugUnit', 'g'],
+    customTotalVol: ['set', 'customTotalVol', '100'],
+    customDoseUnit: ['set', 'customDoseUnit', 'mg/hr'],
+  };
+  for (const id of Object.keys(kept)) {
+    const after = Object.keys(typed).filter(k => k !== id).map(k => typed[k]);
+    after.push(['set', 'calcWeight', '70'], ['set', 'calcDose', '5']);
+    out.push({
+      name: `custom reopen resets ${id}`,
+      steps: [open, kept[id], away, open, ...after],
+      extra: o => ({ lines: visibleLines(o) }),
+      appDiffers: { reason, steps: [open, ...after] },
+    });
+  }
 
   // Random inputs with edge values.
   const amounts = ['', '0', '1', '2.5', '200', '400', '25000', '0.25', '-3'];

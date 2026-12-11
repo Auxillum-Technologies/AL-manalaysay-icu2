@@ -16,6 +16,19 @@ exports.scenarios = ({ rng, createOracle }) => {
   ref('dopamine custom 200 mg in 100 mL = 10.5', [['call', 'setVolume', '100cc'], ['call', 'setConc', 'custom'], ['set', 'presetCustomAmt', '200'], ['set', 'calcWeight', '70'], ['set', 'calcDose', '5']]);
   out.push({ name: 'dobutamine single 1000 mcg/mL 5 mcg/kg/min 70 kg = 21', steps: [['call', 'openCalculator', 'dobutamine'], ['set', 'calcWeight', '70'], ['set', 'calcDose', '5']] });
 
+  // The website keeps the heparin mode when Heparin opens again. The app resets it
+  // (captain decision O2, 2026-12-11). The app must show the website page of a fresh open.
+  {
+    const hep = ['call', 'openCalculator', 'heparin'];
+    // No weight: the units/hr page has no weight field.
+    const after = [['set', 'calcDose', '1000']];
+    out.push({
+      name: 'heparin reopen resets heparin mode',
+      steps: [hep, ['call', 'setHeparinMode', 'unitsPerKgPerHr'], ['call', 'openCalculator', 'dopamine'], hep, ...after],
+      appDiffers: { reason: 'captain decision O2: every input resets when a calculator opens', steps: [hep, ...after] },
+    });
+  }
+
   // A fixed grid: every drug, both modes, the formula steps on, with a preset mixture and a custom mix.
   for (const key of keys) {
     const d = DRUGS[key];

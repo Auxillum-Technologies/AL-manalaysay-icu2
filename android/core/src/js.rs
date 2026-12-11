@@ -236,11 +236,11 @@ pub fn parse_float(s: &str) -> f64 {
 /// `parseFloat(input.value)`.
 ///
 /// A browser number field gives an empty value for text that is not a number,
-/// so text that is not a complete number gives `NaN` here. A "," is read as a
-/// decimal point, because some Android keyboards type "," for it. A number
-/// that ends in "." (while the user types "5.") counts as complete.
+/// so text that is not a complete number gives `NaN` here. A "," also gives `NaN`,
+/// as in the browser: "25,000" must not become 25. A number that ends in "."
+/// (while the user types "5.") counts as complete.
 pub fn parse_input(text: &str) -> f64 {
-    let t = text.trim().replace(',', ".");
+    let t = text.trim();
     if t.is_empty() {
         return f64::NAN;
     }
@@ -432,7 +432,8 @@ mod tests {
 
     #[test]
     fn parse_input_accepts_only_complete_numbers() {
-        assert_eq!(parse_input("70,5"), 70.5);
+        assert!(parse_input("70,5").is_nan());
+        assert!(parse_input("25,000").is_nan());
         assert_eq!(parse_input(" 70 "), 70.0);
         assert_eq!(parse_input("5."), 5.0);
         assert!(parse_input("7a").is_nan());

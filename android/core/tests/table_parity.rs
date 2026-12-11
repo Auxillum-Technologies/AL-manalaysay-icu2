@@ -3,9 +3,8 @@
 //! website app.js) replays its calculator steps on the app session. The table data, the
 //! modal text, and the export cells must equal what the website makes.
 //!
-//! A scenario is pending when the app panel does not have a field yet that the website
-//! panel has (a step types into it, or the table reads it). Only the panels that are not
-//! ported yet (basic formulas, Fentanyl, Custom Drip) may have pending scenarios.
+//! A scenario fails when the app panel does not have a field that the website panel has
+//! (a step types into it, or the table reads it).
 
 use std::fs;
 use std::path::Path;
@@ -19,7 +18,6 @@ use serde_json::Value;
 
 enum Outcome {
     Pass,
-    Pending(String),
     Fail(String),
 }
 
@@ -34,7 +32,7 @@ fn replay(steps: &[Value]) -> Result<Session, Outcome> {
         match a[0] {
             "set" => {
                 if !s.set_field(a[1], a[2]) {
-                    return Err(Outcome::Pending(format!("the app panel has no field {}", a[1])));
+                    return Err(Outcome::Fail(format!("the app panel has no field {}", a[1])));
                 }
             }
             "call" => {
@@ -113,7 +111,7 @@ fn check_scenario(sc: &Value) -> Outcome {
     // The app must have each field that the website table reads.
     for id in sc["fields"].as_object().unwrap().keys() {
         if s.field(id).is_none() {
-            return Outcome::Pending(format!("the app panel has no field {} that the table reads", id));
+            return Outcome::Fail(format!("the app panel has no field {} that the table reads", id));
         }
     }
     let result = (|| -> Result<(), String> {
@@ -153,7 +151,6 @@ fn every_dosing_table_matches_the_website() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/table.jsonl");
     let text = fs::read_to_string(&path).unwrap();
     let mut passed = 0;
-    let mut pending = Vec::new();
     let mut failures = Vec::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let sc: Value = serde_json::from_str(line).unwrap();
@@ -168,25 +165,14 @@ fn every_dosing_table_matches_the_website() {
         }
         match check_scenario(&sc) {
             Outcome::Pass => passed += 1,
-            Outcome::Pending(why) => {
-                let unported = matches!(formula, Formula::FentanylCalc | Formula::CustomDrip) || formula.is_basic();
-                if unported {
-                    pending.push(format!("{}: {}", name, why));
-                } else {
-                    failures.push(format!("{}: {}", name, why));
-                }
-            }
             Outcome::Fail(e) => failures.push(format!("{}: {}", name, e)),
         }
     }
-    let total = passed + pending.len() + failures.len();
+    let total = passed + failures.len();
     assert!(total > 0, "no scenarios in {}", path.display());
-    for p in &pending {
-        eprintln!("pending: {}", p);
-    }
     if !failures.is_empty() {
         let shown: Vec<_> = failures.iter().take(8).cloned().collect();
         panic!("{} of {} dosing tables differ from the website:\n\n{}", failures.len(), total, shown.join("\n\n"));
     }
-    eprintln!("{} of {} dosing tables match the website, {} pending", passed, total, pending.len());
+    eprintln!("{} of {} dosing tables match the website", passed, total);
 }
