@@ -86,11 +86,12 @@ function sendJson(res, status, payload) {
 // x-forwarded-for, which Vercel overwrites "to prevent IP spoofing":
 // https://vercel.com/docs/headers/request-headers#x-real-ip
 // The ipAddress() helper in @vercel/functions reads the same header.
+// Vercel sets the VERCEL system environment variable in its functions.
 // The first x-forwarded-for value is not used: a client can send its own value.
-// Outside Vercel (server.js), the socket address is the client address.
+// Outside Vercel (server.js), a client can also send x-real-ip, so the socket address is used.
 function clientIp(req) {
   const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  if (process.env.VERCEL && typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
@@ -139,8 +140,8 @@ function sanitizeMessages(input) {
     if (!content) continue;
     const last = clean[clean.length - 1];
     if (last && last.role === m.role) {
-      // A merged turn keeps the same character limit as a single message.
-      last.content = (last.content + '\n\n' + content).slice(0, limit);
+      // A merged turn keeps the same character limit as a single message and keeps the newest text.
+      last.content = (last.content + '\n\n' + content).slice(-limit);
     } else {
       clean.push({ role: m.role, content });
     }

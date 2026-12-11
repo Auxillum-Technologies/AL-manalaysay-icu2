@@ -58,6 +58,8 @@
   <p>Vercel Inc. hosts the website.
   When your browser asks for a page, Vercel receives the information that every web request carries: your IP address, the address of the page, your browser type, and the time.
   Vercel can keep this information in its request logs.
+  Our server code runs on Vercel's servers, so Vercel's servers also process the chat messages (1.3) and the connector inputs (1.4) while our code handles them.
+  Our code does not store these messages or inputs.
   Vercel's <a href="https://vercel.com/legal/privacy-policy" rel="noopener">privacy policy</a> describes how Vercel handles this information.</p>
 
   <h3>1.3 AI chat ("Ask Pharmacy AI")</h3>
@@ -67,7 +69,8 @@
   Our server then does one of these things:</p>
   <ul>
     <li><strong>Built-in answer.</strong> For some basic drug questions, the server answers from the app's own drug guide.
-      No other company receives the question.</li>
+      No AI company receives the question.
+      Vercel, which hosts the server, processes it as described in 1.2.</li>
     <li><strong>AI answer.</strong> For other questions, the server sends the chat to OpenRouter, Inc. (openrouter.ai).
       OpenRouter sends it to an AI model provider, which writes the answer.
       The server also sends the app's drug reference data as instructions for the model, and the name and address of this website.
@@ -85,17 +88,20 @@
       "New chat" or reloading the page clears it.</li>
     <li>To limit each IP address to 5 AI questions in 10 minutes, the server keeps your IP address and the times of your questions in its memory.
       It does not write them to a database.
-      It removes them when 10 minutes have passed (at the next chat request after that), or when the server process stops.</li>
+      It keeps them for at least 10 minutes.
+      It removes them at a later AI question after that time, or when the server process stops.</li>
     <li>The server writes technical errors and the name of the AI model that answered to Vercel's logs.
       Our code does not write your questions to these logs.
-      An error log can contain a short error message that OpenRouter or TypeSafe sent back.</li>
+      An error log can contain up to 500 characters of an error message from OpenRouter, or up to 300 characters of an error message from TypeSafe.
+      Such a message could include part of a question.</li>
   </ul>
 
   <h3>1.4 Connector for AI assistants (/api/mcp)</h3>
   <p>An AI assistant, such as ChatGPT, can connect to ICU Drip and use its drug references and its infusion calculator.
-  When you use ICU Drip inside such an assistant, the assistant sends our server only the tool input: search words, a reference ID, or the numbers for an infusion calculation (dose, concentration, units, and an optional weight).
+  When you use ICU Drip inside such an assistant, the servers of the company that runs the assistant send these requests, not your device.
+  They send our server only the tool input: search words, a reference ID, or the numbers for an infusion calculation (dose, concentration, units, and an optional weight).
   Our server returns the result and does not save the input.
-  Vercel request logs apply to these requests, as described in 1.2.</p>
+  Vercel request logs and Vercel's processing apply to these requests, as described in 1.2.</p>
   <p>The company that runs the assistant (for example, OpenAI for ChatGPT) receives everything that you type into that assistant.
   Its own privacy policy applies, such as the <a href="https://openai.com/policies/privacy-policy" rel="noopener">OpenAI privacy policy</a>.
   Do not give the assistant patient identifiers.</p>
@@ -107,7 +113,7 @@
       <tr><th>Recipient</th><th>What it receives</th><th>Why</th></tr>
     </thead>
     <tbody>
-      <tr><td>Vercel Inc.</td><td>Request information for every page and API request (IP address, page address, browser type, time)</td><td>Hosts the website and the server code</td></tr>
+      <tr><td>Vercel Inc.</td><td>Request information for every page and API request (IP address, page address, browser type, time). Its servers also process the chat messages and connector inputs while our code handles them. Our code does not store them.</td><td>Hosts the website and the server code</td></tr>
       <tr><td>OpenRouter, Inc. and the AI model provider it selects</td><td>Chat questions and earlier chat messages, the app's drug reference data, and the website name and address</td><td>Writes the AI answers</td></tr>
       <tr><td>TypeSafe AI (only when screening is turned on)</td><td>The latest chat question and part of the previous answer</td><td>Checks the topic and flags emergencies</td></tr>
       <tr><td>The AI assistant that you use with the connector (for example, OpenAI)</td><td>Everything that you type into that assistant</td><td>Runs the assistant</td></tr>
