@@ -11,8 +11,8 @@ Do not send patient identifiers, clinical histories, or other protected health i
 
 The endpoint rejects a request whose browser `Origin` header is not on its allow list.
 A request without an `Origin` header is accepted.
-Google's documentation for the Gemini CLI, the Gemini API, Gemini app custom apps, Gemini Enterprise, and Gemini Team does not state an `Origin` header.
-The Gemini CLI runs as a local process.
+Google's documentation for Antigravity, the Gemini CLI, the Gemini API, Gemini app custom apps, Gemini Enterprise, and Gemini Team does not state an `Origin` header.
+Antigravity and the Gemini CLI run as local processes.
 Gemini Enterprise routes requests to public MCP servers through the Google-managed network.
 The Gemini API and Gemini app requests come from Google, but Google does not state their headers.
 The Gemini CLI 0.67.0 sent no `Origin` header to a local copy of this endpoint on 2026-12-11.
@@ -25,6 +25,36 @@ Add a Gemini origin only when Google documents one.
 Use the server name `icudrip`.
 Gemini CLI server names must not contain underscores.
 Gemini API server names should not contain hyphens.
+
+### Antigravity
+
+Use Antigravity with a personal Google Account, because the Gemini CLI no longer accepts that sign-in.
+The Antigravity app, the Antigravity IDE, and the Antigravity CLI (`agy`) read MCP servers from `mcp_config.json`.
+The global file is `~/.gemini/config/mcp_config.json`.
+A workspace file is `.agents/mcp_config.json` in the workspace.
+Add this entry:
+
+```json
+{
+  "mcpServers": {
+    "icudrip": { "serverUrl": "https://icudrip.com/api/mcp" }
+  }
+}
+```
+
+Use `serverUrl`.
+Antigravity supports only Streamable HTTP for remote servers, and it does not accept `httpUrl` or `sseUrl`.
+In the CLI, `agy mcp add --type http icudrip https://icudrip.com/api/mcp` adds the same server to the global file.
+Run `agy mcp list` or `/mcp` to see the connection status and the tools.
+Then run the fictional test in Test example below.
+For 0.1 mcg/kg/min, a fictional 70 kg, and 80 mcg/mL, the expected result is 5.25 mL/hr.
+In the IDE, click the `...` menu at the top of the agent panel, then MCP Servers, then Manage MCP Servers, then View raw config.
+In the app, click Customizations, then Installed, and find MCP Servers.
+Click Copy Config File Path to find the file that the app uses.
+Antigravity IDE 1.23.2 on Linux uses a different file and a stricter schema.
+Open that file through View raw config.
+Antigravity asks for approval before it runs an MCP tool, unless a permission rule allows the tool.
+Keep this approval on for normal use.
 
 ### Gemini CLI
 
@@ -47,6 +77,7 @@ Run `gemini mcp list` or `/mcp` to see the connection status and the tools.
 Keep tool confirmation on.
 Do not set `trust` to `true` for normal use.
 Google's Gemini CLI page states that the Antigravity CLI replaced the Gemini CLI for unpaid tier and Google One users on June 18th, 2026.
+On 2026-12-11, the Gemini CLI sign-in with a personal Google Account failed with "This client is no longer supported for Gemini Code Assist for individuals".
 
 ### Gemini API
 
@@ -112,6 +143,8 @@ Do not submit an unsupported clinical reliability claim.
 
 Google documentation read on 2026-12-11:
 
+- https://antigravity.google/docs/mcp/
+- https://antigravity.google/docs/cli/headless/
 - https://geminicli.com/docs/tools/mcp-server/
 - https://aistudio.google.com/docs/function-calling
 - https://aistudio.google.com/docs/interactions-overview
@@ -128,4 +161,4 @@ The Gemini MCP test sends approximate Gemini client requests.
 It sends an `initialize` POST without an `Origin` header and a GET stream request that receives HTTP 405.
 It also confirms that an undocumented browser origin stays rejected.
 The Gemini CLI 0.67.0 connected to a local copy of this endpoint with `gemini mcp list`.
-Connections from the Gemini app, the Gemini API, Gemini Enterprise, and Gemini Team remain separate checks.
+Connections from Antigravity, the Gemini app, the Gemini API, Gemini Enterprise, and Gemini Team remain separate checks.
