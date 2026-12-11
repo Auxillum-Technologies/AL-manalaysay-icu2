@@ -35,7 +35,7 @@ const MAX_TURNS = 12;
 const MAX_USER_CHARS = 2000;
 const MAX_ASSISTANT_CHARS = 8000;
 const MAX_BODY_BYTES = 100000;
-const RATE_LIMIT = 20;
+const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 
 const rateHits = new Map();

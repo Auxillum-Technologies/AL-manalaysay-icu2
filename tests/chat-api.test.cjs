@@ -158,15 +158,15 @@ test('POST with an invalid body returns 400', async () => {
   delete process.env.OPENROUTER_API_KEY;
 });
 
-test('rate limit returns 429 after 20 requests from one address', async () => {
-  delete process.env.OPENROUTER_API_KEY;
+test('rate limit returns 429 after 5 requests from one address', async () => {
   process.env.OPENROUTER_API_KEY = 'test-key';
-  let last;
-  for (let i = 0; i < 21; i++) {
-    last = fakeRes();
-    await handler(fakeReq('POST', { messages: 'bad' }, '10.0.0.9'), last);
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: 'bad' }, '10.0.0.9'), res);
+    statuses.push(res.statusCode);
   }
-  assert.equal(last.statusCode, 429);
+  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 429]);
   delete process.env.OPENROUTER_API_KEY;
 });
 
