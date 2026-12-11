@@ -6,6 +6,7 @@ const path = require('path');
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* no .env file */ }
 
 const chatHandler = require('./api/chat');
+const mcpHandler = require('./api/mcp');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = __dirname;
@@ -26,6 +27,10 @@ const MIME_TYPES = {
 
 const server = http.createServer((req, res) => {
   let reqUrl = req.url.split('?')[0].split('#')[0];
+  if (reqUrl === '/api/mcp') {
+    mcpHandler(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    return;
+  }
   if (reqUrl === '/api/chat') {
     chatHandler(req, res).catch(err => {
       console.error('[chat] handler crashed:', err);

@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/mcp.js": {
+      "includeFiles": "{app.js,scripts/load-drugs.cjs,scripts/build-seo.cjs}"
+    }
+  }
+}
