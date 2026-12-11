@@ -154,7 +154,8 @@ Each difference that changes a page has an "app" record in the parity fixtures o
   The website table throws a ReferenceError (an undeclared `availUnit`).
   Its code also divides by the strength in the unit of the strength, so 300 mcg/tab gives 0.21 tablets for 62.5 mg instead of 208.33.
   The table fixtures take the tablet count from the dose divided by the strength, both in mg.
-- A weight or a dose of 0 or less shows a message, and the calculator shows no result.
+- While a weight or dose field holds "0", "0." or "0.0", the app shows no result and no message, because the user may still be typing a value below 1.
+  Every negative weight or dose shows a message, and the calculator shows no result.
   The website shows a normal-looking rate: -70 kg and -5 mcg/kg/min give 26.25 mL/hr.
   The dosing table reads such a weight as empty, as the website reads a weight of 0.
   A weight above 300 kg stays a warning.

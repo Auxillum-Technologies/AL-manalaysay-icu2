@@ -5,10 +5,11 @@
 //! like the website dose-range warnings. The website has no weight limit, so the parity
 //! test removes this one line before it compares the app with the website.
 //!
-//! Weight and dose above 0 (review finding F12, as the spike core did): a weight or a dose
-//! of 0 or less shows a message after its field, and the calculator shows no result. The
-//! calculator reads such a field as empty. The website computes a normal-looking rate from
-//! a negative weight and a negative dose.
+//! Weight and dose above 0 (review finding F12, as the spike core did): the calculator
+//! reads a weight or a dose of 0 or less as empty, so it shows no result. A negative value
+//! also shows a message after its field. "0", "0." and "0.0" show no message, because the
+//! user may still be typing a value below 1. The website computes a normal-looking rate
+//! from a negative weight and a negative dose.
 
 use crate::js;
 use crate::session::Session;
@@ -205,6 +206,30 @@ mod tests {
         assert!(!danger(&s));
         let i = l.iter().position(|x| x == "Flow Rate").expect("result");
         assert_eq!(l[i + 1].parse::<f64>(), Ok(1.5));
+    }
+
+    #[test]
+    fn a_zero_weight_shows_no_result_and_no_message() {
+        for typed in ["0", "0.", "0.0"] {
+            let mut s = Session::new();
+            assert!(s.open("dopamine"));
+            assert!(s.set_field("calcWeight", typed));
+            assert!(s.set_field("calcDose", "5"));
+            let l = page_lines(&s.page());
+            assert!(!danger(&s), "{typed:?}");
+            assert!(
+                !l.iter().any(|x| x == WEIGHT_NOT_POSITIVE_TEXT),
+                "{typed:?}"
+            );
+            assert!(!l.iter().any(|x| x == "Flow Rate"), "{typed:?}");
+        }
+    }
+
+    #[test]
+    fn a_negative_weight_shows_the_message_and_no_result() {
+        let l = lines("dopamine", &[("calcWeight", "-1"), ("calcDose", "5")]);
+        assert!(l.iter().any(|x| x == WEIGHT_NOT_POSITIVE_TEXT));
+        assert!(!l.iter().any(|x| x == "Flow Rate"));
     }
 
     #[test]
