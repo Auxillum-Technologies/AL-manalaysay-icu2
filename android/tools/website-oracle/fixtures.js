@@ -1,0 +1,84 @@
+// Writes the parity fixtures: android/core/tests/fixtures/<suite>.jsonl.
+// Run: node android/tools/website-oracle/fixtures.js [suite ...]
+//
+// Each suite in suites/ gives scenarios: a calculator and the user steps on it.
+// This runner plays the steps on the website app.js and records what the page shows.
+// The Rust test core/tests/parity.rs plays the same steps on the app and compares.
+//
+// A step is one of:
+//   ["call", fn, ...args]   a website action, for example ["call", "setVolume", "100cc"]
+//   ["set", id, text]       the user types text into the field with this id
+// Args keep their JavaScript type here; the fixture records them as text.
+
+'use strict';
+
+process.env.TZ = 'Asia/Manila'; // The website assumes Philippine time for the IV end time.
+
+const fs = require('fs');
+const path = require('path');
+const { createOracle, REPO } = require('./oracle');
+const { htmlLines, normalizeLine } = require('./text');
+
+// A small seeded random number generator, so the fixtures are the same on each run.
+function rng(seed) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    next,
+    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    chance: (p) => next() < p,
+  };
+}
+
+function play(scenario) {
+  const o = createOracle();
+  const steps = [];
+  for (const step of scenario.steps) {
+    if (step[0] === 'set') {
+      const [, id, text] = step;
+      // A field that the panel does not show cannot take text.
+      if (!o.has(id)) continue;
+      o.setField(id, text);
+      steps.push(['set', id, String(text)]);
+    } else if (step[0] === 'call') {
+      const [, fn, ...args] = step;
+      o.call(fn, ...args);
+      steps.push(['call', fn, args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(',')]);
+    } else {
+      throw new Error(`unknown step ${step[0]}`);
+    }
+  }
+  const out = { name: scenario.name, steps };
+  if (scenario.page !== false) {
+    out.header = o.header().map(normalizeLine).filter(Boolean);
+    out.lines = htmlLines(o.pageHtml());
+    out.marker = o.has('doseMarker') ? (o.style('doseMarker').left || '0%') : null;
+  }
+  if (scenario.extra) Object.assign(out, scenario.extra(o));
+  return out;
+}
+
+function main() {
+  const only = process.argv.slice(2);
+  const dir = path.join(__dirname, 'suites');
+  const outDir = path.join(REPO, 'android', 'core', 'tests', 'fixtures');
+  for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort()) {
+    const name = file.replace(/\.js$/, '');
+    if (only.length && !only.includes(name)) continue;
+    const suite = require(path.join(dir, file));
+    const scenarios = suite.scenarios({ rng, createOracle });
+    const lines = scenarios.map(s => JSON.stringify(play(s)));
+    fs.writeFileSync(path.join(outDir, `${name}.jsonl`), lines.join('\n') + '\n');
+    console.log(`${name}: ${lines.length} scenarios`);
+  }
+}
+
+if (require.main === module) main();
+
+module.exports = { rng, play };

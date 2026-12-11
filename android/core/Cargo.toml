@@ -1,0 +1,12 @@
+[package]
+name = "icudrip-core"
+description = "ICU Drip calculation core: drug data, formulas, and number formatting. No dependencies, so it also builds for WebAssembly."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
