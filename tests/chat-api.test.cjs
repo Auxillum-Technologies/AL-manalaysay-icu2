@@ -356,6 +356,42 @@ test('on Vercel a new x-forwarded-for value on each request does not reset the r
   assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
 });
 
+test('without the VERCEL variable, a request with x-vercel-id gets its own rate limit per x-real-ip address', async () => {
+  assert.equal(process.env.VERCEL, undefined);
+  const ask = async ip => {
+    const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.4.0.1',
+      { 'x-vercel-id': 'sin1::iad1::abc12-1700000000000-0123456789ab', 'x-real-ip': ip });
+    return (await postWithModelDouble(null, req)).res.statusCode;
+  };
+  const first = [];
+  for (let i = 0; i < 6; i++) first.push(await ask('203.0.113.10'));
+  const second = [];
+  for (let i = 0; i < 5; i++) second.push(await ask('203.0.113.11'));
+  assert.deepEqual(first, [200, 200, 200, 200, 200, 429]);
+  assert.deepEqual(second, [200, 200, 200, 200, 200]);
+});
+
+test('a long mid-stream error from OpenRouter is logged with at most 500 characters', async () => {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const realFetch = global.fetch;
+  const realError = console.error;
+  const logged = [];
+  global.fetch = async () => new Response(sseBody([{ error: { message: 'Q'.repeat(5000) } }]), { status: 200 });
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.4.1.1'), res);
+  } finally {
+    global.fetch = realFetch;
+    console.error = realError;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+  const streamLog = logged.find(line => line.includes('stream failed'));
+  assert.ok(streamLog, 'the stream error was not logged');
+  const providerText = (streamLog.match(/Q+/) || [''])[0];
+  assert.ok(providerText.length > 0 && providerText.length <= 500, `logged ${providerText.length} characters`);
+});
+
 test('outside Vercel a new x-real-ip value on each request does not reset the rate limit', async () => {
   const statuses = [];
   for (let i = 0; i < 6; i++) {

@@ -1,7 +1,7 @@
 'use strict';
 // Opens the real site in headless Chrome through the Chrome DevTools Protocol, with no extra
 // dependency: Node's built-in WebSocket talks to Chrome. A small static server serves the
-// site files and the real /api/chat handler, the way server.js does without the MCP route.
+// site files. /api/chat is a stub that reports the AI path as off, so no test reaches a paid API.
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -23,10 +23,14 @@ function findChrome() {
 }
 
 function startSite() {
-  const chatHandler = require('../../api/chat');
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (urlPath === '/api/chat') return chatHandler(req, res);
+    if (urlPath === '/api/chat') {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.method === 'GET') return res.end(JSON.stringify({ ai: false }));
+      res.statusCode = 503;
+      return res.end(JSON.stringify({ error: 'AI assistant is not configured' }));
+    }
     const file = path.join(ROOT, urlPath === '/' ? 'index.html' : urlPath);
     if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       res.statusCode = 404;
@@ -46,16 +50,25 @@ function launchChrome(binary) {
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   return new Promise((resolve, reject) => {
     let err = '';
-    const timer = setTimeout(() => reject(new Error(`Chrome did not start: ${err}`)), 20000);
+    let started = false;
+    const fail = message => {
+      clearTimeout(timer);
+      proc.kill();
+      fs.rmSync(profile, { recursive: true, force: true });
+      reject(new Error(message));
+    };
+    const timer = setTimeout(() => fail(`Chrome did not start: ${err}`), 20000);
+    proc.on('error', e => fail(`Chrome could not run: ${e.message}`));
     proc.stderr.on('data', chunk => {
       err += chunk;
       const match = err.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (match) {
+      if (match && !started) {
+        started = true;
         clearTimeout(timer);
         resolve({ proc, profile, wsUrl: match[1] });
       }
     });
-    proc.on('exit', code => reject(new Error(`Chrome exited with ${code}: ${err}`)));
+    proc.on('exit', code => { if (!started) fail(`Chrome exited with ${code}: ${err}`); });
   });
 }
 
@@ -92,38 +105,48 @@ async function openSite() {
   const binary = findChrome();
   if (!binary) return null;
   const server = await startSite();
-  const origin = `http://127.0.0.1:${server.address().port}`;
-  const chrome = await launchChrome(binary);
-  const cdp = await connect(chrome.wsUrl);
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-  const requests = [];
-  let loaded;
-  const loadedPromise = new Promise(resolve => { loaded = resolve; });
-  cdp.on(msg => {
-    if (msg.sessionId !== sessionId) return;
-    if (msg.method === 'Network.requestWillBeSent') requests.push(msg.params.request.url);
-    if (msg.method === 'Page.loadEventFired') loaded();
-  });
-  await cdp.send('Network.enable', {}, sessionId);
-  await cdp.send('Page.enable', {}, sessionId);
-  await cdp.send('Page.navigate', { url: `${origin}/` }, sessionId);
-  await loadedPromise;
-
-  const evaluate = async expression => {
-    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate',
-      { expression, awaitPromise: true, returnByValue: true }, sessionId);
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    return result.value;
-  };
-  const close = async () => {
-    cdp.close();
-    chrome.proc.kill();
-    await new Promise(resolve => (chrome.proc.exitCode !== null ? resolve() : chrome.proc.once('exit', resolve)));
-    fs.rmSync(chrome.profile, { recursive: true, force: true });
+  let chrome;
+  let cdp;
+  const stop = async () => {
+    if (cdp) cdp.close();
+    if (chrome) {
+      chrome.proc.kill();
+      await new Promise(resolve => (chrome.proc.exitCode !== null || chrome.proc.signalCode !== null
+        ? resolve() : chrome.proc.once('exit', resolve)));
+      fs.rmSync(chrome.profile, { recursive: true, force: true });
+    }
     await new Promise(resolve => server.close(resolve));
   };
-  return { origin, requests, evaluate, close };
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    chrome = await launchChrome(binary);
+    cdp = await connect(chrome.wsUrl);
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    const requests = [];
+    let loaded;
+    const loadedPromise = new Promise(resolve => { loaded = resolve; });
+    cdp.on(msg => {
+      if (msg.sessionId !== sessionId) return;
+      if (msg.method === 'Network.requestWillBeSent') requests.push(msg.params.request.url);
+      if (msg.method === 'Page.loadEventFired') loaded();
+    });
+    await cdp.send('Network.enable', {}, sessionId);
+    await cdp.send('Page.enable', {}, sessionId);
+    await cdp.send('Page.navigate', { url: `${origin}/` }, sessionId);
+    await loadedPromise;
+
+    const evaluate = async expression => {
+      const { result, exceptionDetails } = await cdp.send('Runtime.evaluate',
+        { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+      return result.value;
+    };
+    return { origin, requests, evaluate, close: stop };
+  } catch (err) {
+    await stop();
+    throw err;
+  }
 }
 
 module.exports = { openSite };
