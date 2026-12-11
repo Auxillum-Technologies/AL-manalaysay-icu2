@@ -3,16 +3,7 @@
 ## Implemented connection
 
 Gemini uses the same MCP endpoint as ChatGPT: `https://icudrip.com/api/mcp` after deployment.
-It uses stateless Streamable HTTP and does not require authentication.
-It provides three read-only tools:
-
-- `search`: Find medication references and calculator pages.
-- `fetch`: Return a reference summary and source links for a known reference ID.
-- `calculate_infusion`: Convert an explicitly supplied prescribed dose and final concentration to mL/hr.
-
-The arithmetic tool does not select a medication dose or validate a clinical prescription.
-It requires matching mass or activity units.
-It requires weight only for a weight-based dose.
+The transport, the three read-only tools, and the limits of the arithmetic tool are described in [the ChatGPT guide](chatgpt-integration.md#implemented-connection).
 Do not send patient identifiers, clinical histories, or other protected health information.
 
 ## Origin header
