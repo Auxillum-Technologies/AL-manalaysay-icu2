@@ -79,6 +79,23 @@ test('1: tablet dosing table with a 0.5 g strength divides by 500 mg', () => {
   assert.equal(row.col6, '250 mg ÷ 500 mg/tab = 0.5 Tabs');
 });
 
+test('1: tablet dosing table shows a converted strength without float noise', () => {
+  const t = loadApp();
+  // 1.005 g = 1,005 mg. 250 mg / 1,005 mg = 0.249 tablet.
+  const data = tabletTable(t, 1.005, 'g');
+  const row = data.rows.find(r => r.dose === 250);
+  assert.ok(Math.abs(row.rate - 250 / 1005) < 1e-12);
+  assert.equal(row.col4, '1005 mg/tab');
+  assert.equal(row.col6, '250 mg ÷ 1005 mg/tab = 0.25 Tabs');
+});
+
+test('1: tablet dosing table keeps a very small mcg strength exact', () => {
+  const t = loadApp();
+  // 0.07 mcg = 0.00007 mg. The text must not round it to 0.0001 or 0.
+  const data = tabletTable(t, 0.07, 'mcg');
+  assert.equal(data.rows[0].col4, '0.00007 mg/tab');
+});
+
 test('1: tablet dosing table row agrees with the calculator for a mcg strength', () => {
   const t = loadApp();
   const data = tabletTable(t, 300, 'mcg');

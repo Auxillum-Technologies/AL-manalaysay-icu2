@@ -4103,6 +4103,9 @@ function generateDosingTableData(drug) {
     // The doses are in mg, so the tablet strength is converted to mg, as in the calculator.
     const availUnit = basicUnitValue('basicAvailableUnit', 'available');
     const availMg = normalizeToBaseMg(avail, availUnit);
+    // Display text: 12 significant digits remove float noise from the unit conversion (1.005 g gives 1004.9999999999999)
+    // and keep a very small strength exact (0.07 mcg = 0.00007 mg).
+    const availMgText = String(parseFloat(availMg.toPrecision(12)));
     const doses = [62.5, 125, 250, 375, 500, 625, 750, 875, 1000, 1250, 1500, 2000];
     const customHeaders = [
       'Column 1: Prescribed Dose (mg)',
@@ -4123,15 +4126,15 @@ function generateDosingTableData(drug) {
         rate: tabs,
         rateFormatted: `${formatNumber(tabs, 2)} Tabs`,
         macroGttsFormatted: `${formatNumber(tabs * 2, 0)} half-tabs`,
-        microGttsFormatted: `${availMg} mg/tab`,
+        microGttsFormatted: `${availMgText} mg/tab`,
         hourlyDrugFormatted: fracText,
-        formulaProof: `${d} mg ÷ ${availMg} mg/tab = ${formatNumber(tabs, 2)} Tabs`,
+        formulaProof: `${d} mg ÷ ${availMgText} mg/tab = ${formatNumber(tabs, 2)} Tabs`,
         col1: `${d} mg`,
         col2: `${formatNumber(tabs, 2)} Tabs`,
         col3: `${formatNumber(tabs * 2, 0)} half-tabs`,
-        col4: `${availMg} mg/tab`,
+        col4: `${availMgText} mg/tab`,
         col5: fracText,
-        col6: `${d} mg ÷ ${availMg} mg/tab = ${formatNumber(tabs, 2)} Tabs`
+        col6: `${d} mg ÷ ${availMgText} mg/tab = ${formatNumber(tabs, 2)} Tabs`
       };
     });
     return { drug, concLabel: `Tablet Strength: ${avail} ${availUnit}/tab`, weight: null, customHeaders, rows };
