@@ -97,6 +97,23 @@ test('F1: heparin units/kg/hr dosing table needs a typed weight', () => {
   assert.doesNotMatch(t.el('dosingTableSub').textContent, /70 kg/);
 });
 
+// A table that a nurse can read: a bounded number of rows, each inside 500 to 2,500 units/hr.
+for (const weight of [3, 0.5, 3000]) {
+  test(`F1: heparin units/kg/hr dosing table for ${weight} kg stays readable and in range`, () => {
+    const t = loadApp();
+    open(t, 'heparin');
+    t.app.setHeparinMode('unitsPerKgPerHr');
+    type(t, { weight: String(weight), dose: '18' });
+    const data = table(t);
+    assert.ok(data.rows.length > 0 && data.rows.length <= 30, `${data.rows.length} rows`);
+    for (const r of data.rows) {
+      const hourly = r.dose * weight;
+      assert.ok(hourly >= 500 && hourly <= 2500, `row ${r.dose} units/kg/hr = ${hourly} units/hr`);
+      near(r.rate, (r.dose * weight) / 40);
+    }
+  });
+}
+
 // ── F13: weight kept between drugs ──
 
 test('F13: the weight from the last drug does not carry into the next drug', () => {
@@ -231,6 +248,10 @@ test('F33: a blank custom volume gives no rate and asks for the volume', () => {
   const data = table(t);
   assert.equal(data.rows.length, 0);
   assert.match(data.message, /volume/i);
+  t.app.openDosingTable();
+  assert.ok(t.el('dosingTableOverlay').classList.contains('open'));
+  assert.match(t.el('dosingTableBody').innerHTML, /solution volume/);
+  assert.doesNotMatch(t.el('dosingTableBody').innerHTML, /<table/);
 });
 
 // ── F34: unit selectors in the basic formula dosing tables ──

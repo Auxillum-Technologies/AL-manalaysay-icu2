@@ -4270,9 +4270,14 @@ function generateDosingTableData(drug) {
   // Generate complete dose array without skipping any numbers
   const doseList = [];
   if (heparinWeightMode) {
-    // Whole units/kg/hr steps whose hourly dose (dose x weight) stays inside the units/hr range.
-    for (let d = Math.ceil(minDose / weight); d <= Math.floor(maxDose / weight); d++) {
-      doseList.push(d);
+    // units/kg/hr doses whose hourly dose (dose x weight) stays inside the units/hr range.
+    // The step is the smallest round step that keeps the table at 30 rows or fewer for any weight.
+    const lo = minDose / weight;
+    const hi = maxDose / weight;
+    const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+    const step = steps.find(s => Math.floor(hi / s + 1e-9) - Math.ceil(lo / s - 1e-9) + 1 <= 30) || steps[steps.length - 1];
+    for (let k = Math.ceil(lo / step - 1e-9); k <= Math.floor(hi / step + 1e-9); k++) {
+      doseList.push(Math.round(k * step * 100) / 100);
     }
   } else if (minDose >= 1 && maxDose <= 50 && Number.isInteger(minDose) && Number.isInteger(maxDose)) {
     // Integer sequence 1, 2, 3, ..., 20 (no numbers skipped!)
@@ -5170,6 +5175,7 @@ function recalculateCustomDrip() {
   }
 
   if (!customDripUnitsMatch(unit, doseUnit)) {
+    if (!resultEl) return;
     const need = unit === 'units' ? 'a units dose unit (units/hr or units/kg/hr)' : 'a mcg, mg or g dose unit';
     resultEl.innerHTML = `
       <div class="dose-warning danger">
