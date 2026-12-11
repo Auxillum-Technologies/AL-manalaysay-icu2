@@ -3,7 +3,7 @@
    Theme: Medical Blue UI
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+/* Inter is self-hosted: fonts/inter/inter.css, linked from index.html. */
 
 /* ── CSS Custom Properties ── */
 :root {
@@ -3219,11 +3219,24 @@ body {
 }
 
 .chatbot-disclaimer {
-  font-size: 0.64rem;
-  color: #94A3B8;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: #CBD5E1;
   text-align: center;
   padding: 0 14px 10px;
   background: #0F172A;
+}
+
+.chatbot-disclaimer strong {
+  display: block;
+  color: #FCD34D;
+  font-weight: 700;
+}
+
+.chatbot-disclaimer a {
+  color: #93C5FD;
+  text-decoration: underline;
+  white-space: nowrap;
 }
 
 .chatbot-input:disabled,
