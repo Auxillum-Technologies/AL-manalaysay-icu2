@@ -207,7 +207,7 @@ ${body}
   </main>
   <footer class="site-footer">
     Generated from the ICU Drip calculator data. Last updated <time datetime="${BUILD_DATE}">${BUILD_DATE}</time>.
-    <a href="/privacy-policy.html">Privacy policy</a>
+    <a href="/about/">Author, testing, and references</a> | <a href="/privacy-policy.html">Privacy policy</a>
   </footer>
 </body>
 </html>
@@ -331,6 +331,7 @@ Each drug page below is static HTML with the formula the calculator uses, a work
 
 - [ICU Drip calculator](${SITE}/): Interactive calculator. Open one drug with ${SITE}/?drug=<key>.
 - [Drug reference index](${SITE}/drugs/): All drug and formula pages.
+- [Author, testing, and references](${SITE}/about/): Author background, reported clinical testing, and supplied study bibliography.
 - [Calculator access guide](${SITE}/agent-guide/): Direct calculator links, required inputs, and verification steps for people and AI agents.
 
 ${sections}
@@ -368,6 +369,7 @@ function sitemap(models) {
   const urls = [
     { loc: `${SITE}/`, freq: 'weekly', pri: '1.0' },
     { loc: `${SITE}/drugs/`, freq: 'weekly', pri: '0.9' },
+    { loc: `${SITE}/about/`, freq: 'monthly', pri: '0.6' },
     { loc: `${SITE}/agent-guide/`, freq: 'monthly', pri: '0.5' },
     ...models.map(m => ({ loc: m.url, freq: 'monthly', pri: '0.8' })),
     { loc: `${SITE}/privacy-policy.html`, freq: 'yearly', pri: '0.3' },
@@ -388,6 +390,30 @@ function write(rel, content) {
   const file = path.join(ROOT, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
+}
+
+
+function aboutPage() {
+  const bibliography = fs.readFileSync(path.join(__dirname, 'clinical-references.md'), 'utf8');
+  const lines = bibliography.split(/\r?\n/).filter(line => line.trim() && line.trim() !== '---');
+  const references = lines.map(line => {
+    const text = line.replace(/\*/g, '').replace(/`/g, '');
+    if (/^#/.test(text)) return '<h3>' + esc(text.replace(/^#+\s*/, '')) + '</h3>';
+    return '<p>' + esc(text) + '</p>';
+  }).join('\n');
+  return layout({
+    title: 'Author, testing, and references',
+    description: 'Learn about AL John P. Manalaysay, reported clinical testing, and the supplied ICU drug study bibliography.',
+    canonical: SITE + '/about/',
+    ld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'AboutPage', url: SITE + '/about/', about: { '@type': 'Person', name: 'AL John P. Manalaysay', jobTitle: 'ICU, dialysis, and transplant nurse' } }),
+    body: '<h1>Author, testing, and references</h1>' +
+      '<h2>Author</h2><p>AL John P. Manalaysay is an ICU, dialysis, and transplant nurse, as stated by the author.</p>' +
+      '<h2>Reported clinical testing and use</h2><p>AL John P. Manalaysay reports that nurses and doctors from SPMC tested the calculator and that it is currently used in clinical practice.</p>' +
+      '<p>This statement is an author report. Tester names, test methods, dates, and results are not published here. It does not establish institutional endorsement or independent clinical validation.</p>' +
+      '<h2>Reference scope</h2><p>The author supplied the bibliography below for a study guide covering 19 critical care medications. It is not a source map for every calculator formula or concentration.</p>' +
+      '<p>Publication details and page numbers are reproduced from the supplied list. They have not been independently checked. These editions include older material and do not establish current prescribing guidance.</p>' +
+      '<p>Confirm patient-specific orders, current product information, and local protocols before clinical use.</p>' + references,
+  });
 }
 
 function agentGuide(models) {
@@ -435,6 +461,7 @@ function build() {
   write('llms.txt', llmsTxt(models));
   write('llms-full.txt', llmsFullTxt(models));
   write('agent-guide/index.html', agentGuide(models));
+  write('about/index.html', aboutPage());
   write('sitemap.xml', sitemap(models));
   return models;
 }

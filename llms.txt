@@ -10,6 +10,7 @@ Each drug page below is static HTML with the formula the calculator uses, a work
 
 - [ICU Drip calculator](https://icudrip.com/): Interactive calculator. Open one drug with https://icudrip.com/?drug=<key>.
 - [Drug reference index](https://icudrip.com/drugs/): All drug and formula pages.
+- [Author, testing, and references](https://icudrip.com/about/): Author background, reported clinical testing, and supplied study bibliography.
 - [Calculator access guide](https://icudrip.com/agent-guide/): Direct calculator links, required inputs, and verification steps for people and AI agents.
 
 ## Vasopressor
