@@ -1060,6 +1060,16 @@ function openCalculator(drugKey) {
   state.weight = '';
   state.presetCustomVol = '';
   state.presetCustomAmt = '';
+  // Lab inputs start blank too: a K+ level must not become the Na+ level of the next panel.
+  state.labValue = '';
+  state.baseDeficit = '';
+  // Other shared inputs return to their defaults: a stale unit or patient type from the last panel can give a 1000x or 2x dose error.
+  // A Dose/Rate mode switch does not call openCalculator, so these values still survive a mode switch in the same panel.
+  state.ivStart = '';
+  state.ivCustomVolume = '';
+  state.ivDripSet = '15';
+  state.basicUnits = { prescribed: 'mg', available: 'mg', dosePerKg: 'mg', totalGiven: 'mg' };
+  state.patientType = 'adult';
 
   // Set default volume
   const volumes = getAvailableVolumes(drug);
@@ -3116,6 +3126,10 @@ function recalculateBasicFormula(drug, resultEl) {
       const qty = (presMg / availMg) * vol;
       const conc = avail / vol;
       const isCrossUnit = presUnit !== availUnit;
+      // The proof shows both doses in one unit, so its arithmetic gives the shown volume.
+      // It uses the smaller of the two units, so no dose rounds to 0 (1 g and 7 mcg show as 1,000,000 mcg and 7 mcg).
+      const proofUnit = normalizeToBaseMg(1, presUnit) <= normalizeToBaseMg(1, availUnit) ? presUnit : availUnit;
+      const proofNum = n => n.toLocaleString('en-US', { maximumSignificantDigits: 12 });
 
       resultCardHTML = `
         <div class="result-card">
@@ -3137,7 +3151,7 @@ function recalculateBasicFormula(drug, resultEl) {
             </div>
             <div class="result-detail">
               <div class="result-detail-label">Formula Proof</div>
-              <div class="result-detail-value">(${pres} ÷ ${avail}) × ${vol} mL</div>
+              <div class="result-detail-value">(${proofNum(convertMassUnit(pres, presUnit, proofUnit))} ${proofUnit} ÷ ${proofNum(convertMassUnit(avail, availUnit, proofUnit))} ${proofUnit}) × ${vol} mL = ${formatNumber(qty, 2)} mL</div>
             </div>
           </div>
         </div>
