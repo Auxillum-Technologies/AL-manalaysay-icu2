@@ -85,11 +85,23 @@ pub struct RateResult {
 
 /// `calculateDoseToRate(drug, dose, weight, concentration)`. `dose` and `weight` are the
 /// numbers from `parseFloat`.
-pub fn dose_to_rate(drug: &Drug, mode: HeparinMode, dose: f64, weight: f64, c: &Conc) -> Option<RateResult> {
+pub fn dose_to_rate(
+    drug: &Drug,
+    mode: HeparinMode,
+    dose: f64,
+    weight: f64,
+    c: &Conc,
+) -> Option<RateResult> {
     if !js::truthy(dose) {
         return None;
     }
-    let r = |rate: f64, conc: f64, conc_unit| Some(RateResult { rate, conc, conc_unit });
+    let r = |rate: f64, conc: f64, conc_unit| {
+        Some(RateResult {
+            rate,
+            conc,
+            conc_unit,
+        })
+    };
     match drug.formula {
         Formula::WeightPerMin => {
             if !js::truthy(weight) {
@@ -146,12 +158,25 @@ pub struct DoseResult {
 }
 
 /// `calculateRateToDose(drug, rate, weight, concentration)`.
-pub fn rate_to_dose(drug: &Drug, mode: HeparinMode, rate: f64, weight: f64, c: &Conc) -> Option<DoseResult> {
+pub fn rate_to_dose(
+    drug: &Drug,
+    mode: HeparinMode,
+    rate: f64,
+    weight: f64,
+    c: &Conc,
+) -> Option<DoseResult> {
     if !js::truthy(rate) {
         return None;
     }
     let unit = drug.dose_unit;
-    let r = |dose: f64, unit, conc: f64, conc_unit| Some(DoseResult { dose, unit, conc, conc_unit });
+    let r = |dose: f64, unit, conc: f64, conc_unit| {
+        Some(DoseResult {
+            dose,
+            unit,
+            conc,
+            conc_unit,
+        })
+    };
     match drug.formula {
         Formula::WeightPerMin => {
             if !js::truthy(weight) {
@@ -211,12 +236,19 @@ pub enum CustomMix {
 
 /// `resolveCustomMix(drug)`. `custom_volume` is true when the "Custom" volume is selected;
 /// `vol_text` is then the custom volume text, else the bag volume is used.
-pub fn resolve_custom_mix(drug: &Drug, selected_volume: &str, custom_vol_text: &str, amount_text: &str) -> CustomMix {
+pub fn resolve_custom_mix(
+    drug: &Drug,
+    selected_volume: &str,
+    custom_vol_text: &str,
+    amount_text: &str,
+) -> CustomMix {
     let vol = if selected_volume == "custom" {
         js::parse_float(custom_vol_text)
     } else {
         let bag = drug.volume(selected_volume).or(drug.volumes.first());
-        bag.and_then(|v| v.mixtures.first()).map(|m| val(m.total_vol)).unwrap_or(f64::NAN)
+        bag.and_then(|v| v.mixtures.first())
+            .map(|m| val(m.total_vol))
+            .unwrap_or(f64::NAN)
     };
     let amt = js::parse_float(amount_text);
     let mut missing = Vec::new();
@@ -237,7 +269,12 @@ pub fn resolve_custom_mix(drug: &Drug, selected_volume: &str, custom_vol_text: &
             units_per_ml: Some(conc_units),
             total_vol: Some(vol),
             drug_units: Some(amt),
-            note: Some(format!("Custom Mix: {} units in {} mL = {}", fmt(amt), fmt(vol), text)),
+            note: Some(format!(
+                "Custom Mix: {} units in {} mL = {}",
+                fmt(amt),
+                fmt(vol),
+                text
+            )),
             text: Some(text),
             ..Conc::default()
         });
@@ -245,7 +282,11 @@ pub fn resolve_custom_mix(drug: &Drug, selected_volume: &str, custom_vol_text: &
     let conc_mg = amt / vol;
     let conc_mcg = (amt * 1000.0) / vol;
     let text = if matches!(drug.formula, Formula::WeightPerMin | Formula::WeightPerHour) {
-        format!("{} mcg/mL ({} mg/mL)", fmt(conc_mcg), format_number(conc_mg, 3))
+        format!(
+            "{} mcg/mL ({} mg/mL)",
+            fmt(conc_mcg),
+            format_number(conc_mg, 3)
+        )
     } else {
         format!("{} mg/mL", format_number(conc_mg, 3))
     };
@@ -255,7 +296,12 @@ pub fn resolve_custom_mix(drug: &Drug, selected_volume: &str, custom_vol_text: &
         mg_per_ml: Some(conc_mg),
         total_vol: Some(vol),
         drug_mg: Some(amt),
-        note: Some(format!("Custom Mix: {} mg in {} mL = {}", fmt(amt), fmt(vol), text)),
+        note: Some(format!(
+            "Custom Mix: {} mg in {} mL = {}",
+            fmt(amt),
+            fmt(vol),
+            text
+        )),
         text: Some(text),
         ..Conc::default()
     })
@@ -285,11 +331,17 @@ pub struct DoseArg {
 
 impl DoseArg {
     pub fn text(s: &str) -> DoseArg {
-        DoseArg { present: !s.is_empty(), value: js::parse_float(s) }
+        DoseArg {
+            present: !s.is_empty(),
+            value: js::parse_float(s),
+        }
     }
 
     pub fn number(n: f64) -> DoseArg {
-        DoseArg { present: js::truthy(n), value: n }
+        DoseArg {
+            present: js::truthy(n),
+            value: n,
+        }
     }
 }
 
@@ -307,7 +359,12 @@ fn dose_in_range_unit(drug: &Drug, mode: HeparinMode, dose: f64, weight: f64) ->
 
 /// `getDoseWarning(drug, dose, weight)`: the tone and the message, or None.
 /// `weight` is `parseFloat(weight)`.
-pub fn dose_warning(drug: &Drug, mode: HeparinMode, dose: DoseArg, weight: f64) -> Option<(Tone, String)> {
+pub fn dose_warning(
+    drug: &Drug,
+    mode: HeparinMode,
+    dose: DoseArg,
+    weight: f64,
+) -> Option<(Tone, String)> {
     let range = drug.dose_range?;
     if !dose.present || dose.value.is_nan() {
         return None;
@@ -316,32 +373,67 @@ pub fn dose_warning(drug: &Drug, mode: HeparinMode, dose: DoseArg, weight: f64) 
     let (min, max) = (js::to_string(range.min), js::to_string(range.max));
     let range_text = format!("{}-{} {}", min, max, drug.dose_unit);
     if d.is_nan() {
-        return Some((Tone::Info, format!("Enter the patient weight to check the dose against the range ({})", range_text)));
+        return Some((
+            Tone::Info,
+            format!(
+                "Enter the patient weight to check the dose against the range ({})",
+                range_text
+            ),
+        ));
     }
-    let heparin_weight_mode = drug.formula == Formula::Heparin && mode == HeparinMode::UnitsPerKgPerHr;
+    let heparin_weight_mode =
+        drug.formula == Formula::Heparin && mode == HeparinMode::UnitsPerKgPerHr;
     let with_hourly = |msg: String| {
         if heparin_weight_mode {
-            let stop = if msg.ends_with('!') || msg.ends_with('.') { "" } else { "." };
-            format!("{}{} Hourly dose: {} {} for {} kg.", msg, stop, fmt(d), drug.dose_unit, fmt(weight))
+            let stop = if msg.ends_with('!') || msg.ends_with('.') {
+                ""
+            } else {
+                "."
+            };
+            format!(
+                "{}{} Hourly dose: {} {} for {} kg.",
+                msg,
+                stop,
+                fmt(d),
+                drug.dose_unit,
+                fmt(weight)
+            )
         } else {
             msg
         }
     };
     if d < range.min {
-        return Some((Tone::Info, with_hourly(format!("Below typical range ({})", range_text))));
+        return Some((
+            Tone::Info,
+            with_hourly(format!("Below typical range ({})", range_text)),
+        ));
     }
     if d > range.max * 1.5 {
-        return Some((Tone::Danger, with_hourly(format!("⚠ Significantly exceeds max dose ({} {})!", max, drug.dose_unit))));
+        return Some((
+            Tone::Danger,
+            with_hourly(format!(
+                "⚠ Significantly exceeds max dose ({} {})!",
+                max, drug.dose_unit
+            )),
+        ));
     }
     if d > range.max {
-        return Some((Tone::Warning, with_hourly(format!("Exceeds typical max ({} {})", max, drug.dose_unit))));
+        return Some((
+            Tone::Warning,
+            with_hourly(format!("Exceeds typical max ({} {})", max, drug.dose_unit)),
+        ));
     }
-    Some((Tone::Success, with_hourly(format!("Within range ({})", range_text))))
+    Some((
+        Tone::Success,
+        with_hourly(format!("Within range ({})", range_text)),
+    ))
 }
 
 /// `getDoseRangePercent(drug, dose, weight)`: the marker position, 0 to 100.
 pub fn dose_range_percent(drug: &Drug, mode: HeparinMode, dose: DoseArg, weight: f64) -> f64 {
-    let Some(range) = drug.dose_range else { return 0.0 };
+    let Some(range) = drug.dose_range else {
+        return 0.0;
+    };
     if !dose.present {
         return 0.0;
     }
@@ -370,11 +462,20 @@ pub struct Deficit {
 }
 
 /// `calculateElectrolyteDeficit(drug, labValue, weight, patientType)` with input text.
-pub fn electrolyte_deficit(drug: &Drug, lab_value: &str, weight: &str, pedia: bool) -> Option<Deficit> {
+pub fn electrolyte_deficit(
+    drug: &Drug,
+    lab_value: &str,
+    weight: &str,
+    pedia: bool,
+) -> Option<Deficit> {
     if lab_value.is_empty() || weight.is_empty() {
         return None;
     }
-    let factor = if pedia { val(drug.peds_factor) } else { val(drug.adult_factor) };
+    let factor = if pedia {
+        val(drug.peds_factor)
+    } else {
+        val(drug.adult_factor)
+    };
     let wt = js::parse_float(weight);
     let deficit = (val(drug.normal_value) - js::parse_float(lab_value)) * wt * factor;
     // Math.max(0, x) is NaN for NaN.
@@ -382,11 +483,21 @@ pub fn electrolyte_deficit(drug: &Drug, lab_value: &str, weight: &str, pedia: bo
     match drug.formula {
         Formula::ElectrolyteDeficit => {
             let stock = (deficit / val(drug.stock_conc)) * val(drug.stock_vol);
-            Some(Deficit { deficit: max0(deficit), stock_ml: max0(stock), maintenance: f64::NAN, total: f64::NAN })
+            Some(Deficit {
+                deficit: max0(deficit),
+                stock_ml: max0(stock),
+                maintenance: f64::NAN,
+                total: f64::NAN,
+            })
         }
         Formula::ElectrolyteDeficitNa => {
             let maintenance = wt * 2.0;
-            Some(Deficit { deficit: max0(deficit), stock_ml: f64::NAN, maintenance, total: max0(deficit) + maintenance })
+            Some(Deficit {
+                deficit: max0(deficit),
+                stock_ml: f64::NAN,
+                maintenance,
+                total: max0(deficit) + maintenance,
+            })
         }
         _ => None,
     }
@@ -419,9 +530,21 @@ pub fn custom_drip_conc_per_ml(amount: f64, drug_unit: &str, vol: f64) -> f64 {
 
 /// `customDripHourlyAmount(doseUnit, dose, weight)`: mcg/hr, or units/hr.
 pub fn custom_drip_hourly_amount(dose_unit: &str, dose: f64, weight: f64) -> f64 {
-    let to_base = if dose_unit.starts_with("mg/") { 1000.0 } else { 1.0 };
-    let per_kg = if dose_unit.contains("/kg/") { weight } else { 1.0 };
-    let per_min = if dose_unit.ends_with("/min") { 60.0 } else { 1.0 };
+    let to_base = if dose_unit.starts_with("mg/") {
+        1000.0
+    } else {
+        1.0
+    };
+    let per_kg = if dose_unit.contains("/kg/") {
+        weight
+    } else {
+        1.0
+    };
+    let per_min = if dose_unit.ends_with("/min") {
+        60.0
+    } else {
+        1.0
+    };
     dose * to_base * per_kg * per_min
 }
 
@@ -441,11 +564,32 @@ mod tests {
         let d = drug("dopamine").unwrap();
         let m = HeparinMode::UnitsPerHr;
         // 5 x 70 x 60 / 800 = 26.25
-        assert_eq!(fmt(dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "250cc", 0)).unwrap().rate), "26.25");
+        assert_eq!(
+            fmt(
+                dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "250cc", 0))
+                    .unwrap()
+                    .rate
+            ),
+            "26.25"
+        );
         // 5 x 70 x 60 / 1600 = 13.125, shown as 13.13
-        assert_eq!(fmt(dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "250cc", 1)).unwrap().rate), "13.13");
+        assert_eq!(
+            fmt(
+                dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "250cc", 1))
+                    .unwrap()
+                    .rate
+            ),
+            "13.13"
+        );
         // 5 x 70 x 60 / 2400 = 8.75
-        assert_eq!(fmt(dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "100cc", 2)).unwrap().rate), "8.75");
+        assert_eq!(
+            fmt(
+                dose_to_rate(d, m, 5.0, 70.0, &mixture("dopamine", "100cc", 2))
+                    .unwrap()
+                    .rate
+            ),
+            "8.75"
+        );
     }
 
     #[test]

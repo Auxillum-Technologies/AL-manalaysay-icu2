@@ -12,7 +12,8 @@ use crate::view::{Block, Tone};
 pub const WEIGHT_WARNING_KG: f64 = 300.0;
 
 /// The warning text for a weight above [`WEIGHT_WARNING_KG`].
-pub const WEIGHT_WARNING_TEXT: &str = "Weight is above 300 kg. Check that the patient weight is correct.";
+pub const WEIGHT_WARNING_TEXT: &str =
+    "Weight is above 300 kg. Check that the patient weight is correct.";
 
 /// The warning for the weight text that the user typed, or None.
 pub fn weight_warning(weight_text: &str) -> Option<&'static str> {
@@ -66,7 +67,10 @@ mod tests {
         let l = lines("dopamine", &[("calcWeight", "300.1"), ("calcDose", "5")]);
         assert!(warned(&l));
         // Standard formula: 5 mcg/kg/min x 300.1 kg x 60 min/hr / 800 mcg/mL = 112.5375 mL/hr.
-        let i = l.iter().position(|x| x == "Flow Rate").expect("flow rate result shows");
+        let i = l
+            .iter()
+            .position(|x| x == "Flow Rate")
+            .expect("flow rate result shows");
         assert_eq!(l[i + 1], "112.54");
         // The warning comes right after the weight field.
         let w = l.iter().position(|x| x == WEIGHT_WARNING_TEXT).unwrap();

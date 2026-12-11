@@ -22,7 +22,10 @@ impl Decimal {
     fn exact(x: f64) -> Decimal {
         debug_assert!(x.is_finite() && x >= 0.0);
         if x == 0.0 {
-            return Decimal { digits: Vec::new(), point: 0 };
+            return Decimal {
+                digits: Vec::new(),
+                point: 0,
+            };
         }
         Self::from_sci(&format!("{:.1100e}", x))
     }
@@ -37,11 +40,18 @@ impl Decimal {
     fn from_sci(s: &str) -> Decimal {
         let (mantissa, exp) = s.split_once('e').expect("scientific format");
         let exp: i32 = exp.parse().expect("exponent");
-        let mut digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect();
+        let mut digits: Vec<u8> = mantissa
+            .bytes()
+            .filter(u8::is_ascii_digit)
+            .map(|b| b - b'0')
+            .collect();
         while digits.last() == Some(&0) {
             digits.pop();
         }
-        Decimal { digits, point: exp + 1 }
+        Decimal {
+            digits,
+            point: exp + 1,
+        }
     }
 
     fn to_f64(&self) -> f64 {
@@ -82,8 +92,15 @@ fn js_digits(x: f64) -> Decimal {
     if exact.point == shortest.point && exact.digits.len() == k + 1 && exact.digits[k] == 5 {
         let low = exact.digits[..k].to_vec();
         if let Some(high) = increment(&low) {
-            let even = if low[k - 1].is_multiple_of(2) { low } else { high };
-            let mut candidate = Decimal { digits: even, point: shortest.point };
+            let even = if low[k - 1].is_multiple_of(2) {
+                low
+            } else {
+                high
+            };
+            let mut candidate = Decimal {
+                digits: even,
+                point: shortest.point,
+            };
             while candidate.digits.last() == Some(&0) {
                 candidate.digits.pop();
             }
@@ -119,7 +136,11 @@ pub fn to_string(x: f64) -> String {
         format!("0.{}{}", "0".repeat((-n) as usize), digits)
     } else {
         let e = n - 1;
-        let exp = if e >= 0 { format!("e+{}", e) } else { format!("e-{}", -e) };
+        let exp = if e >= 0 {
+            format!("e+{}", e)
+        } else {
+            format!("e-{}", -e)
+        };
         if k == 1 {
             format!("{}{}", digits, exp)
         } else {
@@ -141,14 +162,20 @@ pub fn to_fixed(x: f64, f: usize) -> String {
     let (sign, x) = if x < 0.0 { ("-", -x) } else { ("", x) };
     let exact = format!("{:.1100}", x);
     let (int_part, frac_part) = exact.split_once('.').expect("fixed format");
-    let mut digits: Vec<u8> = int_part.bytes().chain(frac_part.bytes().take(f)).map(|b| b - b'0').collect();
+    let mut digits: Vec<u8> = int_part
+        .bytes()
+        .chain(frac_part.bytes().take(f))
+        .map(|b| b - b'0')
+        .collect();
     let round_up = frac_part.as_bytes()[f] >= b'5';
     let mut int_len = int_part.len();
     if round_up {
         match increment(&digits) {
             Some(d) => digits = d,
             None => {
-                digits = std::iter::once(1).chain(std::iter::repeat_n(0, digits.len())).collect();
+                digits = std::iter::once(1)
+                    .chain(std::iter::repeat_n(0, digits.len()))
+                    .collect();
                 int_len += 1;
             }
         }
@@ -189,7 +216,11 @@ pub fn parse_float(s: &str) -> f64 {
         i += 1;
     }
     if s[i..].starts_with("Infinity") {
-        return if b.first() == Some(&b'-') { f64::NEG_INFINITY } else { f64::INFINITY };
+        return if b.first() == Some(&b'-') {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
     }
     let int_start = i;
     while i < b.len() && b[i].is_ascii_digit() {
@@ -226,9 +257,17 @@ pub fn parse_float(s: &str) -> f64 {
     let literal = &s[..i];
     // Rust does not accept "5." or ".5" with a sign in every form, so normalise.
     let normalised = literal.replace("+.", "+0.").replace("-.", "-0.");
-    let normalised = if normalised.starts_with('.') { format!("0{}", normalised) } else { normalised };
+    let normalised = if normalised.starts_with('.') {
+        format!("0{}", normalised)
+    } else {
+        normalised
+    };
     let normalised = normalised.replacen(".e", ".0e", 1).replacen(".E", ".0E", 1);
-    let normalised = if normalised.ends_with('.') { format!("{}0", normalised) } else { normalised };
+    let normalised = if normalised.ends_with('.') {
+        format!("{}0", normalised)
+    } else {
+        normalised
+    };
     normalised.parse().unwrap_or(f64::NAN)
 }
 

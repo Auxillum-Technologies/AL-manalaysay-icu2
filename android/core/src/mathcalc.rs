@@ -52,8 +52,10 @@ impl Default for MathCalc {
 }
 
 /// The keys that the calculator takes, as the website buttons pass them to `mathCalcInput`.
-pub const KEYS: [&str; 20] =
-    ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "C", "back", "pm", "%", "+", "-", "*", "/", "="];
+pub const KEYS: [&str; 20] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "C", "back", "pm", "%", "+", "-", "*",
+    "/", "=",
+];
 
 /// The symbol that the history line shows for an operator.
 fn symbol(op: &str) -> &'static str {
@@ -79,7 +81,13 @@ fn js_le(a: &str, b: &str) -> bool {
 
 impl MathCalc {
     pub fn new() -> MathCalc {
-        MathCalc { display: "0".to_string(), history: String::new(), prev_val: None, op: None, new_input: true }
+        MathCalc {
+            display: "0".to_string(),
+            history: String::new(),
+            prev_val: None,
+            op: None,
+            new_input: true,
+        }
     }
 
     /// The text of the display (`#mathCalcOutput`).
@@ -148,13 +156,22 @@ impl MathCalc {
                 _ => self.prev_val = Some(Value::Number(cur)),
             }
             self.op = Some(val.to_string());
-            let prev = self.prev_val.as_ref().map(Value::to_js_string).unwrap_or_default();
+            let prev = self
+                .prev_val
+                .as_ref()
+                .map(Value::to_js_string)
+                .unwrap_or_default();
             self.history = format!("{} {}", prev, symbol(val));
             self.new_input = true;
         } else if val == "=" {
             if let (Some(prev), Some(op)) = (&self.prev_val, &self.op) {
                 let cur = js::parse_float(&self.display);
-                self.history = format!("{} {} {} =", prev.to_js_string(), symbol(op), js::to_string(cur));
+                self.history = format!(
+                    "{} {} {} =",
+                    prev.to_js_string(),
+                    symbol(op),
+                    js::to_string(cur)
+                );
                 let res = eval_math_op(prev, cur, op);
                 self.display = res.to_js_string();
                 self.prev_val = None;

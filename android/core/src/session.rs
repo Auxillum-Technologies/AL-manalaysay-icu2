@@ -122,8 +122,7 @@ pub struct FieldValue {
 }
 
 /// The open calculator and its inputs.
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Session {
     pub drug: Option<&'static Drug>,
     pub state: State,
@@ -133,7 +132,6 @@ pub struct Session {
     /// back to its start value, so the user interface makes its fields again.
     pub render_count: u64,
 }
-
 
 impl Session {
     pub fn new() -> Session {
@@ -147,9 +145,16 @@ impl Session {
     /// 1000x error). Only the formula steps toggle, which is not an input, stays.
     /// Returns false when there is no drug with this key.
     pub fn open(&mut self, key: &str) -> bool {
-        let Some(drug) = crate::model::drug(key) else { return false };
+        let Some(drug) = crate::model::drug(key) else {
+            return false;
+        };
         self.state = State {
-            selected_volume: drug.volumes.first().map(|v| v.key).unwrap_or("250cc").to_string(),
+            selected_volume: drug
+                .volumes
+                .first()
+                .map(|v| v.key)
+                .unwrap_or("250cc")
+                .to_string(),
             show_formula_breakdown: self.state.show_formula_breakdown,
             ..State::default()
         };
@@ -171,7 +176,8 @@ impl Session {
         self.render_count += 1;
         let Some(drug) = self.drug else { return };
         for (id, value, kind) in crate::panels::panel_fields(drug, &self.state) {
-            self.fields.insert(id.to_string(), FieldValue { value, kind });
+            self.fields
+                .insert(id.to_string(), FieldValue { value, kind });
         }
     }
 
@@ -188,7 +194,9 @@ impl Session {
     /// The user types `text` into the field `id`. A number field keeps only a valid
     /// number, as a browser number input does. Returns false when the panel has no such field.
     pub fn set_field(&mut self, id: &str, text: &str) -> bool {
-        let Some(field) = self.fields.get_mut(id) else { return false };
+        let Some(field) = self.fields.get_mut(id) else {
+            return false;
+        };
         let value = match field.kind {
             FieldKind::Number if !js::is_filled(text) => String::new(),
             FieldKind::Number => text.trim().to_string(),
@@ -233,7 +241,11 @@ impl Session {
         match name {
             "openCalculator" => return self.open(arg),
             "setCalcMode" => {
-                self.state.calc_mode = if arg == "rateToDose" { CalcMode::RateToDose } else { CalcMode::DoseToRate };
+                self.state.calc_mode = if arg == "rateToDose" {
+                    CalcMode::RateToDose
+                } else {
+                    CalcMode::DoseToRate
+                };
                 self.state.dose.clear();
                 self.state.rate.clear();
                 self.render_panel();
@@ -251,12 +263,19 @@ impl Session {
                 self.render_panel();
             }
             "setHeparinMode" => {
-                self.state.heparin_mode =
-                    if arg == "unitsPerKgPerHr" { HeparinMode::UnitsPerKgPerHr } else { HeparinMode::UnitsPerHr };
+                self.state.heparin_mode = if arg == "unitsPerKgPerHr" {
+                    HeparinMode::UnitsPerKgPerHr
+                } else {
+                    HeparinMode::UnitsPerHr
+                };
                 self.render_panel();
             }
             "setPatientType" => {
-                self.state.patient_type = if arg == "pedia" { PatientType::Pedia } else { PatientType::Adult };
+                self.state.patient_type = if arg == "pedia" {
+                    PatientType::Pedia
+                } else {
+                    PatientType::Adult
+                };
                 self.render_panel();
             }
             "toggleFormulaBreakdown" => {
@@ -264,7 +283,9 @@ impl Session {
             }
             // setBasicInput(id, value): "id=value". Sets a field as typing does.
             "setBasicInput" => {
-                let Some((id, value)) = arg.split_once('=') else { return false };
+                let Some((id, value)) = arg.split_once('=') else {
+                    return false;
+                };
                 return self.set_field(id, value);
             }
             // setBasicMultiInputs({id: value, ...}): "id=value;id=value".
@@ -277,7 +298,9 @@ impl Session {
             }
             // setBasicUnit(key, value): "key=value".
             "setBasicUnit" => {
-                let Some((key, value)) = arg.split_once('=') else { return false };
+                let Some((key, value)) = arg.split_once('=') else {
+                    return false;
+                };
                 let u = &mut self.state.basic_units;
                 match key {
                     "prescribed" => u.prescribed = value.into(),

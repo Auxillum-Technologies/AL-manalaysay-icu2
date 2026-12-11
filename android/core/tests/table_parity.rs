@@ -22,22 +22,38 @@ enum Outcome {
 }
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
 }
 
 fn replay(steps: &[Value]) -> Result<Session, Outcome> {
     let mut s = Session::new();
     for step in steps {
-        let a: Vec<&str> = step.as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let a: Vec<&str> = step
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
         match a[0] {
             "set" => {
                 if !s.set_field(a[1], a[2]) {
-                    return Err(Outcome::Fail(format!("the app panel has no field {}", a[1])));
+                    return Err(Outcome::Fail(format!(
+                        "the app panel has no field {}",
+                        a[1]
+                    )));
                 }
             }
             "call" => {
                 if !s.act(a[1], a.get(2).copied().unwrap_or("")) {
-                    return Err(Outcome::Fail(format!("the app has no action {}({})", a[1], a.get(2).unwrap_or(&""))));
+                    return Err(Outcome::Fail(format!(
+                        "the app has no action {}({})",
+                        a[1],
+                        a.get(2).unwrap_or(&"")
+                    )));
                 }
             }
             other => return Err(Outcome::Fail(format!("unknown step {}", other))),
@@ -50,7 +66,10 @@ fn same<T: PartialEq + std::fmt::Debug>(what: &str, expected: T, actual: T) -> R
     if expected == actual {
         Ok(())
     } else {
-        Err(format!("{}:\n  website: {:?}\n  app:     {:?}", what, expected, actual))
+        Err(format!(
+            "{}:\n  website: {:?}\n  app:     {:?}",
+            what, expected, actual
+        ))
     }
 }
 
@@ -58,7 +77,11 @@ fn first_difference(what: &str, expected: &[String], actual: &[String]) -> Resul
     if expected == actual {
         return Ok(());
     }
-    let i = expected.iter().zip(actual).take_while(|(e, a)| e == a).count();
+    let i = expected
+        .iter()
+        .zip(actual)
+        .take_while(|(e, a)| e == a)
+        .count();
     Err(format!(
         "{}: first difference at line {} of {} (app {}):\n  website: {:?}\n  app:     {:?}",
         what,
@@ -71,15 +94,40 @@ fn first_difference(what: &str, expected: &[String], actual: &[String]) -> Resul
 }
 
 fn check_data(expected: &Value, t: &DosingTable) -> Result<(), String> {
-    same("concentration label", expected["concLabel"].as_str().unwrap(), t.conc_label.as_str())?;
-    same("weight", expected["weight"].as_str().map(str::to_string), t.weight.map(js::to_string))?;
-    same("dose unit", expected.get("doseUnit").and_then(Value::as_str), t.dose_unit.as_deref())?;
-    same("custom headers", expected.get("customHeaders").map(strings), t.custom_headers.as_ref().map(|h| h.to_vec()))?;
-    same("message", expected.get("message").and_then(Value::as_str), t.message.as_deref())?;
+    same(
+        "concentration label",
+        expected["concLabel"].as_str().unwrap(),
+        t.conc_label.as_str(),
+    )?;
+    same(
+        "weight",
+        expected["weight"].as_str().map(str::to_string),
+        t.weight.map(js::to_string),
+    )?;
+    same(
+        "dose unit",
+        expected.get("doseUnit").and_then(Value::as_str),
+        t.dose_unit.as_deref(),
+    )?;
+    same(
+        "custom headers",
+        expected.get("customHeaders").map(strings),
+        t.custom_headers.as_ref().map(|h| h.to_vec()),
+    )?;
+    same(
+        "message",
+        expected.get("message").and_then(Value::as_str),
+        t.message.as_deref(),
+    )?;
     let rows = expected["rows"].as_array().unwrap();
     same("row count", rows.len(), t.rows.len())?;
     for (i, (e, r)) in rows.iter().zip(&t.rows).enumerate() {
-        let e: Vec<Option<String>> = e.as_array().unwrap().iter().map(|x| x.as_str().map(str::to_string)).collect();
+        let e: Vec<Option<String>> = e
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().map(str::to_string))
+            .collect();
         let mut expected_row: Vec<String> = e.iter().take(8).map(|x| x.clone().unwrap()).collect();
         // Columns: null means that the column equals its formatted field.
         for (c, x) in e.iter().skip(8).enumerate() {
@@ -111,14 +159,24 @@ fn check_scenario(sc: &Value) -> Outcome {
     // The app must have each field that the website table reads.
     for id in sc["fields"].as_object().unwrap().keys() {
         if s.field(id).is_none() {
-            return Outcome::Fail(format!("the app panel has no field {} that the table reads", id));
+            return Outcome::Fail(format!(
+                "the app panel has no field {} that the table reads",
+                id
+            ));
         }
     }
     let result = (|| -> Result<(), String> {
         check_data(&sc["data"], &table_data(&s))?;
         let table = dosing_table(&s);
-        same("modal opens", sc["opened"].as_bool().unwrap(), table.is_some())?;
-        let sub = table.as_ref().map(|t| normalize_line(&t.subtitle())).unwrap_or_default();
+        same(
+            "modal opens",
+            sc["opened"].as_bool().unwrap(),
+            table.is_some(),
+        )?;
+        let sub = table
+            .as_ref()
+            .map(|t| normalize_line(&t.subtitle()))
+            .unwrap_or_default();
         same("subtitle", sc["sub"].as_str().unwrap(), sub.as_str())?;
         let lines = table.as_ref().map(DosingTable::lines).unwrap_or_default();
         first_difference("modal text", &strings(&sc["modal"]), &lines)?;
@@ -172,7 +230,12 @@ fn every_dosing_table_matches_the_website() {
     assert!(total > 0, "no scenarios in {}", path.display());
     if !failures.is_empty() {
         let shown: Vec<_> = failures.iter().take(8).cloned().collect();
-        panic!("{} of {} dosing tables differ from the website:\n\n{}", failures.len(), total, shown.join("\n\n"));
+        panic!(
+            "{} of {} dosing tables differ from the website:\n\n{}",
+            failures.len(),
+            total,
+            shown.join("\n\n")
+        );
     }
     eprintln!("{} of {} dosing tables match the website", passed, total);
 }

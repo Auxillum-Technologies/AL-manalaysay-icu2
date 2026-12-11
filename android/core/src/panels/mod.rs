@@ -23,7 +23,9 @@ pub fn panel_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
     match drug.formula {
         Formula::CustomDrip => custom_drip::panel_fields(drug, state),
         Formula::Protocol => Vec::new(),
-        Formula::ElectrolyteDeficit | Formula::ElectrolyteDeficitNa => simple::electrolyte_fields(drug, state),
+        Formula::ElectrolyteDeficit | Formula::ElectrolyteDeficitNa => {
+            simple::electrolyte_fields(drug, state)
+        }
         Formula::BicarbDeficit => simple::bicarb_fields(state),
         Formula::FentanylCalc => fentanyl::panel_fields(drug, state),
         f if f.is_basic() => basic::panel_fields(drug, state),
@@ -35,7 +37,9 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
     match drug.formula {
         Formula::CustomDrip => custom_drip::page(session, drug),
         Formula::Protocol => simple::protocol_page(drug),
-        Formula::ElectrolyteDeficit | Formula::ElectrolyteDeficitNa => simple::electrolyte_page(session, drug),
+        Formula::ElectrolyteDeficit | Formula::ElectrolyteDeficitNa => {
+            simple::electrolyte_page(session, drug)
+        }
         Formula::BicarbDeficit => simple::bicarb_page(session, drug),
         Formula::FentanylCalc => fentanyl::page(session, drug),
         f if f.is_basic() => basic::page(session, drug),
@@ -44,7 +48,9 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
 }
 
 pub fn act(session: &mut Session, name: &str, arg: &str) -> bool {
-    let Some(drug) = session.drug else { return false };
+    let Some(drug) = session.drug else {
+        return false;
+    };
     match drug.formula {
         Formula::CustomDrip => custom_drip::act(session, name, arg),
         Formula::FentanylCalc => fentanyl::act(session, name, arg),
@@ -55,11 +61,19 @@ pub fn act(session: &mut Session, name: &str, arg: &str) -> bool {
 
 /// The information note at the end of a panel: `<div class="dose-warning info">`.
 pub fn notes_block(drug: &Drug) -> Option<Block> {
-    drug.notes.map(|n| Block::notice(crate::view::Tone::Info, n))
+    drug.notes
+        .map(|n| Block::notice(crate::view::Tone::Info, n))
 }
 
 /// A number field.
-pub fn number_field(id: &str, value: &str, label: Option<&str>, suffix: Option<&str>, placeholder: &str, accessible: &str) -> Block {
+pub fn number_field(
+    id: &str,
+    value: &str,
+    label: Option<&str>,
+    suffix: Option<&str>,
+    placeholder: &str,
+    accessible: &str,
+) -> Block {
     Block::Field(crate::view::Field {
         id: id.to_string(),
         label: label.map(str::to_string),

@@ -41,7 +41,11 @@ fn current_conc(state: &State) -> f64 {
 }
 
 pub fn panel_fields(_drug: &Drug, state: &State) -> Vec<PanelField> {
-    let mut f = vec![("fentanylConc", js::to_string(current_conc(state)), FieldKind::Number)];
+    let mut f = vec![(
+        "fentanylConc",
+        js::to_string(current_conc(state)),
+        FieldKind::Number,
+    )];
     if is_forward(state) {
         f.push(("fentanylVol", String::new(), FieldKind::Number));
     } else {
@@ -69,10 +73,21 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
 
     // `parseFloat(fentanylConc.value) || state.fentanylConc || 50`.
     let typed = session.field_number("fentanylConc");
-    let conc = if js::truthy(typed) { typed } else { current_conc(state) };
+    let conc = if js::truthy(typed) {
+        typed
+    } else {
+        current_conc(state)
+    };
 
     b.push(Block::title("1. Fentanyl Solution Concentration"));
-    b.push(number_field("fentanylConc", &field("fentanylConc"), None, Some("mcg/mL"), "e.g. 50", "Fentanyl concentration in mcg/mL"));
+    b.push(number_field(
+        "fentanylConc",
+        &field("fentanylConc"),
+        None,
+        Some("mcg/mL"),
+        "e.g. 50",
+        "Fentanyl concentration in mcg/mL",
+    ));
     b.push(Block::text("Standard Stocks:"));
     b.push(Block::Choices(
         CONC_PRESETS
@@ -80,14 +95,24 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
             .map(|(v, label)| Choice {
                 lines: vec![label.to_string()],
                 active: conc == *v,
-                action: Action::new("setBasicInput", format!("fentanylConc={}", js::to_string(*v))),
+                action: Action::new(
+                    "setBasicInput",
+                    format!("fentanylConc={}", js::to_string(*v)),
+                ),
             })
             .collect(),
     ));
 
     if forward {
         b.push(Block::title("2. Administered / Measured Volume"));
-        b.push(number_field("fentanylVol", &field("fentanylVol"), None, Some("mL"), "e.g. 1.0", "Administered volume in mL"));
+        b.push(number_field(
+            "fentanylVol",
+            &field("fentanylVol"),
+            None,
+            Some("mL"),
+            "e.g. 1.0",
+            "Administered volume in mL",
+        ));
         b.push(Block::text("Presets:"));
         b.push(Block::Choices(
             VOL_PRESETS
@@ -101,7 +126,14 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
         ));
     } else {
         b.push(Block::title("2. Desired / Ordered Dose"));
-        b.push(number_field("fentanylDose", &field("fentanylDose"), None, Some("mcg"), "e.g. 50", "Desired dose in mcg"));
+        b.push(number_field(
+            "fentanylDose",
+            &field("fentanylDose"),
+            None,
+            Some("mcg"),
+            "e.g. 50",
+            "Desired dose in mcg",
+        ));
         b.push(Block::text("Presets:"));
         b.push(Block::Choices(
             DOSE_PRESETS
@@ -129,7 +161,11 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
 }
 
 fn step(title: &str, description: String, math: String) -> Step {
-    Step { title: title.into(), description, math }
+    Step {
+        title: title.into(),
+        description,
+        math,
+    }
 }
 
 /// `recalculateFentanyl(drug, resultEl)`.
@@ -138,7 +174,10 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
     let s = js::to_string;
     let empty = |msg: &str| {
         vec![Block::Card {
-            title: format!("Enter {} or Tap a Preset", if forward { "Volume" } else { "Dose" }),
+            title: format!(
+                "Enter {} or Tap a Preset",
+                if forward { "Volume" } else { "Dose" }
+            ),
             text: msg.into(),
             tone: Tone::Neutral,
         }]
@@ -151,7 +190,9 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
     if forward {
         let vol = session.field_number("fentanylVol");
         if vol.is_nan() || vol <= 0.0 {
-            return empty("Enter administered volume in mL to calculate the fentanyl microgram dose.");
+            return empty(
+                "Enter administered volume in mL to calculate the fentanyl microgram dose.",
+            );
         }
         let dose_mcg = vol * conc;
         let dose_mg = dose_mcg / 1000.0;
@@ -161,9 +202,18 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
             unit: "mcg (micrograms)".into(),
             details: vec![
                 ("Administered Volume".into(), format!("{} mL", s(vol))),
-                ("Solution Concentration".into(), format!("{} mcg/mL", s(conc))),
-                ("Milligram Equivalent".into(), format!("{} mg", format_number(dose_mg, 4))),
-                ("Formula Proof".into(), format!("{} mL × {} mcg/mL", s(vol), s(conc))),
+                (
+                    "Solution Concentration".into(),
+                    format!("{} mcg/mL", s(conc)),
+                ),
+                (
+                    "Milligram Equivalent".into(),
+                    format!("{} mg", format_number(dose_mg, 4)),
+                ),
+                (
+                    "Formula Proof".into(),
+                    format!("{} mL × {} mcg/mL", s(vol), s(conc)),
+                ),
             ],
             tone: Tone::Neutral,
         };
@@ -171,21 +221,38 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
         steps = vec![
             step(
                 "Step 1: Clinical Values",
-                format!("Administered Volume = {} mL, Fentanyl Concentration = {} mcg/mL", s(vol), s(conc)),
+                format!(
+                    "Administered Volume = {} mL, Fentanyl Concentration = {} mcg/mL",
+                    s(vol),
+                    s(conc)
+                ),
                 "Equation: Dose (mcg) = Volume (mL) × Concentration (mcg/mL)".into(),
             ),
             step(
                 "Step 2: Solve Microgram Dose",
                 "Multiply volume by solution concentration".into(),
-                format!("{} mL × {} mcg/mL = {} mcg", s(vol), s(conc), format_number(dose_mcg, 2)),
+                format!(
+                    "{} mL × {} mcg/mL = {} mcg",
+                    s(vol),
+                    s(conc),
+                    format_number(dose_mcg, 2)
+                ),
             ),
             step(
                 "Step 3: Milligram Equivalent & Safety Verification",
                 "Divide micrograms by 1,000 for standard hospital unit verification".into(),
-                format!("{} mcg ÷ 1,000 = {} mg", format_number(dose_mcg, 2), format_number(dose_mg, 4)),
+                format!(
+                    "{} mcg ÷ 1,000 = {} mg",
+                    format_number(dose_mcg, 2),
+                    format_number(dose_mg, 4)
+                ),
             ),
         ];
-        final_value = format!("{} mcg ({} mg)", format_number(dose_mcg, 2), format_number(dose_mg, 4));
+        final_value = format!(
+            "{} mcg ({} mg)",
+            format_number(dose_mcg, 2),
+            format_number(dose_mg, 4)
+        );
     } else {
         let dose = session.field_number("fentanylDose");
         if dose.is_nan() || dose <= 0.0 {
@@ -205,10 +272,19 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
             value: format_number(vol, 2),
             unit: "mL (milliliters)".into(),
             details: vec![
-                ("Target Dose".into(), format!("{} mcg ({} mg)", s(dose), format_number(dose_mg, 4))),
-                ("Solution Concentration".into(), format!("{} mcg/mL", s(conc))),
+                (
+                    "Target Dose".into(),
+                    format!("{} mcg ({} mg)", s(dose), format_number(dose_mg, 4)),
+                ),
+                (
+                    "Solution Concentration".into(),
+                    format!("{} mcg/mL", s(conc)),
+                ),
                 ("Syringe Recommendation".into(), syringe.into()),
-                ("Formula Proof".into(), format!("{} mcg ÷ {} mcg/mL", s(dose), s(conc))),
+                (
+                    "Formula Proof".into(),
+                    format!("{} mcg ÷ {} mcg/mL", s(dose), s(conc)),
+                ),
             ],
             tone: Tone::Neutral,
         };
@@ -216,17 +292,29 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
         steps = vec![
             step(
                 "Step 1: Clinical Values",
-                format!("Target Ordered Dose = {} mcg, Solution Concentration = {} mcg/mL", s(dose), s(conc)),
+                format!(
+                    "Target Ordered Dose = {} mcg, Solution Concentration = {} mcg/mL",
+                    s(dose),
+                    s(conc)
+                ),
                 "Equation: Volume (mL) = Dose (mcg) ÷ Concentration (mcg/mL)".into(),
             ),
             step(
                 "Step 2: Solve Volume to Draw",
                 "Divide desired microgram dose by concentration".into(),
-                format!("{} mcg ÷ {} mcg/mL = {} mL", s(dose), s(conc), format_number(vol, 2)),
+                format!(
+                    "{} mcg ÷ {} mcg/mL = {} mL",
+                    s(dose),
+                    s(conc),
+                    format_number(vol, 2)
+                ),
             ),
             step(
                 "Step 3: Administration Equipment",
-                format!("Select appropriate precision syringe to measure {} mL accurately", format_number(vol, 2)),
+                format!(
+                    "Select appropriate precision syringe to measure {} mL accurately",
+                    format_number(vol, 2)
+                ),
                 syringe.into(),
             ),
         ];
@@ -278,7 +366,12 @@ pub(crate) mod tests {
     fn replay(steps: &[Value]) -> Session {
         let mut s = Session::new();
         for step in steps {
-            let a: Vec<&str> = step.as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            let a: Vec<&str> = step
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect();
             let ok = match a[0] {
                 "set" => s.set_field(a[1], a[2]),
                 _ => s.act(a[1], a.get(2).copied().unwrap_or("")),
@@ -312,12 +405,19 @@ pub(crate) mod tests {
         let mut checked = 0;
         for line in fixture.lines().filter(|l| !l.trim().is_empty()) {
             let sc: Value = serde_json::from_str(line).unwrap();
-            let Some(expected) = sc.get("actions") else { continue };
+            let Some(expected) = sc.get("actions") else {
+                continue;
+            };
             let expected: BTreeSet<(String, String)> = expected
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|p| (p[0].as_str().unwrap().to_string(), p[1].as_str().unwrap().to_string()))
+                .map(|p| {
+                    (
+                        p[0].as_str().unwrap().to_string(),
+                        p[1].as_str().unwrap().to_string(),
+                    )
+                })
                 .collect();
             let steps = sc["steps"].as_array().unwrap();
             let actual = page_actions(&replay(steps));
@@ -328,7 +428,13 @@ pub(crate) mod tests {
                     continue;
                 }
                 let mut s = replay(steps);
-                assert!(s.act(name, arg), "scenario {}: action {}({}) refused", sc["name"], name, arg);
+                assert!(
+                    s.act(name, arg),
+                    "scenario {}: action {}({}) refused",
+                    sc["name"],
+                    name,
+                    arg
+                );
             }
             checked += 1;
         }

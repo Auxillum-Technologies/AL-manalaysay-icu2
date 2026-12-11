@@ -11,14 +11,24 @@ use icudrip_core::view::{page_lines, Block};
 use serde_json::{json, Value};
 
 fn strs(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
 }
 
 // Reads what the screen shows: the active pill and the drug cards come from `page()`.
 fn record(c: &Catalog) -> Value {
     let page = c.page();
-    let Block::Choices(pills) = &page[0] else { panic!("the first block is not the category pills") };
-    let active: Vec<&str> = pills.iter().filter(|p| p.active).map(|p| p.action.arg.as_str()).collect();
+    let Block::Choices(pills) = &page[0] else {
+        panic!("the first block is not the category pills")
+    };
+    let active: Vec<&str> = pills
+        .iter()
+        .filter(|p| p.active)
+        .map(|p| p.action.arg.as_str())
+        .collect();
     let visible: Vec<&str> = match &page[1] {
         Block::Choices(cards) => cards.iter().map(|d| d.action.arg.as_str()).collect(),
         _ => Vec::new(),
@@ -44,13 +54,23 @@ fn check(sc: &Value) -> Result<(), String> {
             other => return Err(format!("unknown action {}", other)),
         }
         if *expected != record(&c) {
-            return Err(format!("after action {} {:?}: website {}, app {}", i, a, expected, record(&c)));
+            return Err(format!(
+                "after action {} {:?}: website {}, app {}",
+                i,
+                a,
+                expected,
+                record(&c)
+            ));
         }
     }
     let expected = strs(&sc["cat_lines"]);
     let actual = page_lines(&c.page());
     if expected != actual {
-        let i = expected.iter().zip(&actual).take_while(|(e, a)| e == a).count();
+        let i = expected
+            .iter()
+            .zip(&actual)
+            .take_while(|(e, a)| e == a)
+            .count();
         return Err(format!(
             "page line {}: website {:?}, app {:?}",
             i,
@@ -66,7 +86,11 @@ fn drug_list_matches_the_website() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/catalog.jsonl");
     let mut total = 0;
     let mut failures = Vec::new();
-    for line in fs::read_to_string(&path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+    for line in fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+    {
         let sc: Value = serde_json::from_str(line).unwrap();
         total += 1;
         if let Err(e) = check(&sc) {
@@ -75,7 +99,12 @@ fn drug_list_matches_the_website() {
     }
     assert!(total > 0, "no scenarios in {}", path.display());
     if !failures.is_empty() {
-        panic!("{} of {} scenarios differ from the website:\n{}", failures.len(), total, failures[..failures.len().min(8)].join("\n"));
+        panic!(
+            "{} of {} scenarios differ from the website:\n{}",
+            failures.len(),
+            total,
+            failures[..failures.len().min(8)].join("\n")
+        );
     }
     eprintln!("{} drug list scenarios match the website", total);
 }

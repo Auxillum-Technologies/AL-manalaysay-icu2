@@ -18,7 +18,12 @@ use serde_json::Value;
 fn replay(steps: &[Value]) -> Result<Session, String> {
     let mut s = Session::new();
     for step in steps {
-        let a: Vec<&str> = step.as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let a: Vec<&str> = step
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
         match a[0] {
             "set" => {
                 if !s.set_field(a[1], a[2]) {
@@ -27,7 +32,11 @@ fn replay(steps: &[Value]) -> Result<Session, String> {
             }
             "call" => {
                 if !s.act(a[1], a.get(2).copied().unwrap_or("")) {
-                    return Err(format!("the app has no action {}({})", a[1], a.get(2).unwrap_or(&"")));
+                    return Err(format!(
+                        "the app has no action {}({})",
+                        a[1],
+                        a.get(2).unwrap_or(&"")
+                    ));
                 }
             }
             other => return Err(format!("unknown step {}", other)),
@@ -37,7 +46,11 @@ fn replay(steps: &[Value]) -> Result<Session, String> {
 }
 
 fn first_difference(expected: &[String], actual: &[String]) -> String {
-    let i = expected.iter().zip(actual).take_while(|(e, a)| e == a).count();
+    let i = expected
+        .iter()
+        .zip(actual)
+        .take_while(|(e, a)| e == a)
+        .count();
     let from = i.saturating_sub(3);
     format!(
         "first difference at line {}:\n  website: {:?}\n  app:     {:?}",
@@ -53,24 +66,42 @@ pub fn check_scenario(sc: &Value) -> Result<(), String> {
     let expect = match sc.get("app") {
         Some(app) => {
             if app.get("lines") == sc.get("lines") && app.get("header") == sc.get("header") {
-                return Err(format!("the recorded difference ({}) is not visible on the page", app["reason"]));
+                return Err(format!(
+                    "the recorded difference ({}) is not visible on the page",
+                    app["reason"]
+                ));
             }
             app
         }
         None => sc,
     };
     if let Some(header) = expect.get("header") {
-        let expected: Vec<String> = header.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-        let actual: Vec<String> = s.header().map(|h| h.iter().map(|x| x.to_string()).collect()).unwrap_or_default();
+        let expected: Vec<String> = header
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
+        let actual: Vec<String> = s
+            .header()
+            .map(|h| h.iter().map(|x| x.to_string()).collect())
+            .unwrap_or_default();
         if expected != actual {
             return Err(format!("header: website {:?}, app {:?}", expected, actual));
         }
     }
     if let Some(lines) = expect.get("lines") {
-        let expected: Vec<String> = lines.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+        let expected: Vec<String> = lines
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
         // The weight warning above 300 kg is an app-only line (captain decision).
-        let actual: Vec<String> =
-            page_lines(&s.page()).into_iter().filter(|l| l != limits::WEIGHT_WARNING_TEXT).collect();
+        let actual: Vec<String> = page_lines(&s.page())
+            .into_iter()
+            .filter(|l| l != limits::WEIGHT_WARNING_TEXT)
+            .collect();
         if expected != actual {
             return Err(first_difference(&expected, &actual));
         }
@@ -81,7 +112,10 @@ pub fn check_scenario(sc: &Value) -> Result<(), String> {
             _ => None,
         });
         if actual.as_deref() != Some(marker) {
-            return Err(format!("dose range marker: website {}, app {:?}", marker, actual));
+            return Err(format!(
+                "dose range marker: website {}, app {:?}",
+                marker, actual
+            ));
         }
     }
     Ok(())
@@ -92,10 +126,20 @@ fn every_fixture_scenario_matches_the_website() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let mut total = 0;
     let mut failures = Vec::new();
-    let mut files: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut files: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     files.sort();
-    for path in files.iter().filter(|p| p.extension().is_some_and(|e| e == "jsonl")) {
-        for line in fs::read_to_string(path).unwrap().lines().filter(|l| !l.trim().is_empty()) {
+    for path in files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
+    {
+        for line in fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+        {
             let sc: Value = serde_json::from_str(line).unwrap();
             // Suites with their own checks (for example the dosing tables) have no page lines.
             if sc.get("lines").is_none() && sc.get("header").is_none() {
@@ -103,14 +147,24 @@ fn every_fixture_scenario_matches_the_website() {
             }
             total += 1;
             if let Err(e) = check_scenario(&sc) {
-                failures.push(format!("{} / {}: {}", path.file_name().unwrap().to_string_lossy(), sc["name"], e));
+                failures.push(format!(
+                    "{} / {}: {}",
+                    path.file_name().unwrap().to_string_lossy(),
+                    sc["name"],
+                    e
+                ));
             }
         }
     }
     assert!(total > 0, "no fixture scenarios found in {}", dir.display());
     if !failures.is_empty() {
         let shown: Vec<_> = failures.iter().take(8).cloned().collect();
-        panic!("{} of {} scenarios differ from the website:\n\n{}", failures.len(), total, shown.join("\n\n"));
+        panic!(
+            "{} of {} scenarios differ from the website:\n\n{}",
+            failures.len(),
+            total,
+            shown.join("\n\n")
+        );
     }
     eprintln!("{} scenarios match the website", total);
 }

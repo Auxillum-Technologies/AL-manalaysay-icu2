@@ -4,16 +4,56 @@
 use crate::model::*;
 
 pub static CATEGORIES: &[Category] = &[
-    Category { key: "all", label: "All Drugs", icon: "💊" },
-    Category { key: "basic_calc", label: "Basic Formulas", icon: "📝" },
-    Category { key: "other", label: "Custom Calc", icon: "🧮" },
-    Category { key: "vasopressor", label: "Vasopressors", icon: "💉" },
-    Category { key: "vasodilator", label: "Vasodilators", icon: "🫀" },
-    Category { key: "antiarrhythmic", label: "Antiarrhythmics", icon: "⚡" },
-    Category { key: "sedative", label: "Sedatives & Analgesics", icon: "😴" },
-    Category { key: "anticoagulant", label: "Anticoagulants", icon: "🩸" },
-    Category { key: "thrombolytic", label: "Thrombolytics", icon: "🫁" },
-    Category { key: "electrolyte", label: "Electrolytes", icon: "⚗️" },
+    Category {
+        key: "all",
+        label: "All Drugs",
+        icon: "💊",
+    },
+    Category {
+        key: "basic_calc",
+        label: "Basic Formulas",
+        icon: "📝",
+    },
+    Category {
+        key: "other",
+        label: "Custom Calc",
+        icon: "🧮",
+    },
+    Category {
+        key: "vasopressor",
+        label: "Vasopressors",
+        icon: "💉",
+    },
+    Category {
+        key: "vasodilator",
+        label: "Vasodilators",
+        icon: "🫀",
+    },
+    Category {
+        key: "antiarrhythmic",
+        label: "Antiarrhythmics",
+        icon: "⚡",
+    },
+    Category {
+        key: "sedative",
+        label: "Sedatives & Analgesics",
+        icon: "😴",
+    },
+    Category {
+        key: "anticoagulant",
+        label: "Anticoagulants",
+        icon: "🩸",
+    },
+    Category {
+        key: "thrombolytic",
+        label: "Thrombolytics",
+        icon: "🫁",
+    },
+    Category {
+        key: "electrolyte",
+        label: "Electrolytes",
+        icon: "⚗️",
+    },
 ];
 
 pub static DRUGS: &[Drug] = &[

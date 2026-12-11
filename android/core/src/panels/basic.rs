@@ -27,7 +27,11 @@ fn forward(state: &State) -> bool {
 
 /// The start value of a unit select: the selected option, else the first option.
 fn unit_select(id: &'static str, unit: &str) -> PanelField {
-    let v = if MASS.iter().any(|(m, _)| *m == unit) { unit } else { "mg" };
+    let v = if MASS.iter().any(|(m, _)| *m == unit) {
+        unit
+    } else {
+        "mg"
+    };
     (id, v.to_string(), FieldKind::Select)
 }
 
@@ -64,7 +68,14 @@ pub fn panel_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
             number("basicAvailVol"),
         ],
         Formula::IvFlowRateCalc => {
-            let mut f = vec![number("basicTotalVol"), number(if fwd { "basicTimeHours" } else { "basicPumpRate" })];
+            let mut f = vec![
+                number("basicTotalVol"),
+                number(if fwd {
+                    "basicTimeHours"
+                } else {
+                    "basicPumpRate"
+                }),
+            ];
             f.extend(iv::fields(state, false));
             f
         }
@@ -100,8 +111,16 @@ pub fn panel_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
 /// The mode switcher: forward ("doseToRate") and reverse ("rateToDose").
 fn mode_switch(fwd: bool, forward_text: &str, reverse_text: &str) -> Block {
     Block::Choices(vec![
-        Choice { lines: vec![forward_text.into()], active: fwd, action: Action::new("setCalcMode", "doseToRate") },
-        Choice { lines: vec![reverse_text.into()], active: !fwd, action: Action::new("setCalcMode", "rateToDose") },
+        Choice {
+            lines: vec![forward_text.into()],
+            active: fwd,
+            action: Action::new("setCalcMode", "doseToRate"),
+        },
+        Choice {
+            lines: vec![reverse_text.into()],
+            active: !fwd,
+            action: Action::new("setCalcMode", "rateToDose"),
+        },
     ])
 }
 
@@ -120,8 +139,21 @@ fn select(session: &Session, id: &str, options: &[(&str, &str)]) -> Block {
     )
 }
 
-fn input(session: &Session, id: &str, suffix: Option<&str>, placeholder: &str, accessible: &str) -> Block {
-    number_field(id, session.field(id).unwrap_or_default(), None, suffix, placeholder, accessible)
+fn input(
+    session: &Session,
+    id: &str,
+    suffix: Option<&str>,
+    placeholder: &str,
+    accessible: &str,
+) -> Block {
+    number_field(
+        id,
+        session.field(id).unwrap_or_default(),
+        None,
+        suffix,
+        placeholder,
+        accessible,
+    )
 }
 
 /// A preset row: `setBasicInput(id, value)` for each (value, text).
@@ -192,25 +224,64 @@ const WEIGHT_PRESETS: [(&str, &str); 7] = [
 fn tablet_strength(session: &Session) -> Vec<Block> {
     let mut b = vec![
         Block::title("2. Available Dose per Tablet"),
-        input(session, "basicAvailableDose", None, "e.g. 250", "Available dose per tablet"),
+        input(
+            session,
+            "basicAvailableDose",
+            None,
+            "e.g. 250",
+            "Available dose per tablet",
+        ),
         select(session, "basicAvailableUnit", &MASS_PER_TAB),
     ];
-    b.extend(presets("Strength:", "basicAvailableDose", &[("100", "100"), ("250", "250"), ("500", "500"), ("1000", "1,000")]));
+    b.extend(presets(
+        "Strength:",
+        "basicAvailableDose",
+        &[
+            ("100", "100"),
+            ("250", "250"),
+            ("500", "500"),
+            ("1000", "1,000"),
+        ],
+    ));
     b
 }
 
 /// The stock section of the liquid and injection calculators.
 fn stock_section(session: &Session, injection: bool) -> Vec<Block> {
     let (title, dose_ph, vol_ph, label, list) = if injection {
-        ("2. Available Vial & Diluent Volume", "Vial (e.g. 1000)", "Diluent (e.g. 10)", "Vial Stock:", &VIAL_PRESETS)
+        (
+            "2. Available Vial & Diluent Volume",
+            "Vial (e.g. 1000)",
+            "Diluent (e.g. 10)",
+            "Vial Stock:",
+            &VIAL_PRESETS,
+        )
     } else {
-        ("2. Stock Suspension Strength", "Dose (e.g. 125)", "Vol (e.g. 5)", "Standard Stock:", &STOCK_PRESETS)
+        (
+            "2. Stock Suspension Strength",
+            "Dose (e.g. 125)",
+            "Vol (e.g. 5)",
+            "Standard Stock:",
+            &STOCK_PRESETS,
+        )
     };
     let mut b = vec![
         Block::title(title),
-        input(session, "basicAvailableDose", None, dose_ph, "Available dose"),
+        input(
+            session,
+            "basicAvailableDose",
+            None,
+            dose_ph,
+            "Available dose",
+        ),
         select(session, "basicAvailableUnit", &MASS),
-        input(session, "basicAvailVol", Some("mL"), vol_ph, "Available volume in mL"),
+        input(
+            session,
+            "basicAvailVol",
+            Some("mL"),
+            vol_ph,
+            "Available volume in mL",
+        ),
     ];
     b.extend(multi_presets(label, list));
     b
@@ -219,7 +290,13 @@ fn stock_section(session: &Session, injection: bool) -> Vec<Block> {
 fn prescribed_section(session: &Session, placeholder: &str, values: &[(&str, &str)]) -> Vec<Block> {
     let mut b = vec![
         Block::title("1. Prescribed Dose"),
-        input(session, "basicPrescribedDose", None, placeholder, "Prescribed dose"),
+        input(
+            session,
+            "basicPrescribedDose",
+            None,
+            placeholder,
+            "Prescribed dose",
+        ),
         select(session, "basicPrescribedUnit", &MASS),
     ];
     b.extend(presets("Presets:", "basicPrescribedDose", values));
@@ -229,50 +306,112 @@ fn prescribed_section(session: &Session, placeholder: &str, values: &[(&str, &st
 fn weight_section(session: &Session) -> Vec<Block> {
     let mut b = vec![
         Block::title("2. Patient Body Weight"),
-        input(session, "basicWeight", Some("kg"), "e.g. 70", "Patient weight in kg"),
+        input(
+            session,
+            "basicWeight",
+            Some("kg"),
+            "e.g. 70",
+            "Patient weight in kg",
+        ),
     ];
     b.extend(presets("Weight:", "basicWeight", &WEIGHT_PRESETS));
     b
 }
 
-fn total_volume_section(session: &Session, title: &str, placeholder: &str, values: &[(&str, &str)]) -> Vec<Block> {
-    let mut b = vec![Block::title(title), input(session, "basicTotalVol", Some("mL"), placeholder, "Total volume in mL")];
+fn total_volume_section(
+    session: &Session,
+    title: &str,
+    placeholder: &str,
+    values: &[(&str, &str)],
+) -> Vec<Block> {
+    let mut b = vec![
+        Block::title(title),
+        input(
+            session,
+            "basicTotalVol",
+            Some("mL"),
+            placeholder,
+            "Total volume in mL",
+        ),
+    ];
     b.extend(presets("Volume:", "basicTotalVol", values));
     b
 }
 
-const VOLUMES_4: [(&str, &str); 4] = [("100", "100 mL"), ("250", "250 mL"), ("500", "500 mL"), ("1000", "1,000 mL")];
+const VOLUMES_4: [(&str, &str); 4] = [
+    ("100", "100 mL"),
+    ("250", "250 mL"),
+    ("500", "500 mL"),
+    ("1000", "1,000 mL"),
+];
 
 fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
     let fwd = forward(&session.state);
     let mut b = Vec::new();
     match drug.formula {
         Formula::TabletCalc => {
-            b.push(mode_switch(fwd, "Dose → Tablets (Forward)", "Tablets → Dose (Reverse)"));
+            b.push(mode_switch(
+                fwd,
+                "Dose → Tablets (Forward)",
+                "Tablets → Dose (Reverse)",
+            ));
             if fwd {
                 b.extend(prescribed_section(
                     session,
                     "e.g. 500",
-                    &[("125", "125"), ("250", "250"), ("500", "500"), ("650", "650"), ("1000", "1,000")],
+                    &[
+                        ("125", "125"),
+                        ("250", "250"),
+                        ("500", "500"),
+                        ("650", "650"),
+                        ("1000", "1,000"),
+                    ],
                 ));
             } else {
                 b.push(Block::title("1. Number of Tablets Administered"));
-                b.push(input(session, "basicGivenTabs", Some("tablets"), "e.g. 2", "Number of tablets administered"));
+                b.push(input(
+                    session,
+                    "basicGivenTabs",
+                    Some("tablets"),
+                    "e.g. 2",
+                    "Number of tablets administered",
+                ));
                 b.extend(presets(
                     "Presets:",
                     "basicGivenTabs",
-                    &[("0.5", "0.5 tab"), ("1", "1 tab"), ("1.5", "1.5 tabs"), ("2", "2 tabs"), ("3", "3 tabs"), ("4", "4 tabs")],
+                    &[
+                        ("0.5", "0.5 tab"),
+                        ("1", "1 tab"),
+                        ("1.5", "1.5 tabs"),
+                        ("2", "2 tabs"),
+                        ("3", "3 tabs"),
+                        ("4", "4 tabs"),
+                    ],
                 ));
             }
             b.extend(tablet_strength(session));
         }
         Formula::LiquidCalc => {
-            b.push(mode_switch(fwd, "Dose → Volume (Forward)", "Volume → Dose (Reverse)"));
+            b.push(mode_switch(
+                fwd,
+                "Dose → Volume (Forward)",
+                "Volume → Dose (Reverse)",
+            ));
             if fwd {
-                b.extend(prescribed_section(session, "e.g. 250", &same(&["125", "250", "375", "500", "750"])));
+                b.extend(prescribed_section(
+                    session,
+                    "e.g. 250",
+                    &same(&["125", "250", "375", "500", "750"]),
+                ));
             } else {
                 b.push(Block::title("1. Volume Administered"));
-                b.push(input(session, "basicAdminVol", Some("mL"), "e.g. 10", "Volume administered in mL"));
+                b.push(input(
+                    session,
+                    "basicAdminVol",
+                    Some("mL"),
+                    "e.g. 10",
+                    "Volume administered in mL",
+                ));
                 b.extend(presets(
                     "Presets:",
                     "basicAdminVol",
@@ -289,35 +428,73 @@ fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
             b.extend(stock_section(session, false));
         }
         Formula::InjectionCalc => {
-            b.push(mode_switch(fwd, "Dose → Diluent Vol (Forward)", "Injected Vol → Dose (Reverse)"));
+            b.push(mode_switch(
+                fwd,
+                "Dose → Diluent Vol (Forward)",
+                "Injected Vol → Dose (Reverse)",
+            ));
             if fwd {
                 b.extend(prescribed_section(
                     session,
                     "e.g. 500",
-                    &[("250", "250"), ("500", "500"), ("750", "750"), ("1000", "1,000"), ("2000", "2,000")],
+                    &[
+                        ("250", "250"),
+                        ("500", "500"),
+                        ("750", "750"),
+                        ("1000", "1,000"),
+                        ("2000", "2,000"),
+                    ],
                 ));
             } else {
                 b.push(Block::title("1. Volume Injected / Administered"));
-                b.push(input(session, "basicAdminVol", Some("mL"), "e.g. 5", "Volume injected in mL"));
+                b.push(input(
+                    session,
+                    "basicAdminVol",
+                    Some("mL"),
+                    "e.g. 5",
+                    "Volume injected in mL",
+                ));
                 b.extend(presets(
                     "Presets:",
                     "basicAdminVol",
-                    &[("2", "2 mL"), ("5", "5 mL"), ("10", "10 mL"), ("15", "15 mL"), ("20", "20 mL")],
+                    &[
+                        ("2", "2 mL"),
+                        ("5", "5 mL"),
+                        ("10", "10 mL"),
+                        ("15", "15 mL"),
+                        ("20", "20 mL"),
+                    ],
                 ));
             }
             b.extend(stock_section(session, true));
         }
         Formula::IvFlowRateCalc => {
-            b.push(mode_switch(fwd, "Time → Flow Rate (Forward)", "Rate → Infusion Time (Reverse)"));
+            b.push(mode_switch(
+                fwd,
+                "Time → Flow Rate (Forward)",
+                "Rate → Infusion Time (Reverse)",
+            ));
             if fwd {
                 b.extend(total_volume_section(
                     session,
                     "1. Total Volume to Infuse",
                     "e.g. 1000",
-                    &[("100", "100 mL"), ("250", "250 mL"), ("500", "500 mL"), ("1000", "1,000 mL"), ("2000", "2,000 mL")],
+                    &[
+                        ("100", "100 mL"),
+                        ("250", "250 mL"),
+                        ("500", "500 mL"),
+                        ("1000", "1,000 mL"),
+                        ("2000", "2,000 mL"),
+                    ],
                 ));
                 b.push(Block::title("2. Infusion Time Duration"));
-                b.push(input(session, "basicTimeHours", Some("hours"), "e.g. 8", "Infusion time in hours"));
+                b.push(input(
+                    session,
+                    "basicTimeHours",
+                    Some("hours"),
+                    "e.g. 8",
+                    "Infusion time in hours",
+                ));
                 b.extend(presets(
                     "Duration:",
                     "basicTimeHours",
@@ -332,9 +509,20 @@ fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
                     ],
                 ));
             } else {
-                b.extend(total_volume_section(session, "1. Total Volume to Infuse", "e.g. 1000", &VOLUMES_4));
+                b.extend(total_volume_section(
+                    session,
+                    "1. Total Volume to Infuse",
+                    "e.g. 1000",
+                    &VOLUMES_4,
+                ));
                 b.push(Block::title("2. Pump Flow Rate"));
-                b.push(input(session, "basicPumpRate", Some("mL/hr"), "e.g. 125", "Pump flow rate in mL per hour"));
+                b.push(input(
+                    session,
+                    "basicPumpRate",
+                    Some("mL/hr"),
+                    "e.g. 125",
+                    "Pump flow rate in mL per hour",
+                ));
                 b.extend(presets(
                     "Flow Rate:",
                     "basicPumpRate",
@@ -353,18 +541,38 @@ fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
             b.extend(iv::start_time_section(session));
         }
         Formula::DropRateCalc => {
-            b.push(mode_switch(fwd, "Time → Drop Rate (Forward)", "Drop Rate → Time (Reverse)"));
-            b.extend(total_volume_section(session, "1. Total Volume", "e.g. 500", &VOLUMES_4));
+            b.push(mode_switch(
+                fwd,
+                "Time → Drop Rate (Forward)",
+                "Drop Rate → Time (Reverse)",
+            ));
+            b.extend(total_volume_section(
+                session,
+                "1. Total Volume",
+                "e.g. 500",
+                &VOLUMES_4,
+            ));
             b.push(Block::title("2. Tubing Drop Factor"));
             b.push(select(session, "basicDropFactor", &DROP_FACTORS));
             if fwd {
                 b.extend(presets(
                     "Drop Sets:",
                     "basicDropFactor",
-                    &[("10", "10 gtt/mL"), ("15", "15 gtt/mL"), ("20", "20 gtt/mL"), ("60", "60 gtt/mL")],
+                    &[
+                        ("10", "10 gtt/mL"),
+                        ("15", "15 gtt/mL"),
+                        ("20", "20 gtt/mL"),
+                        ("60", "60 gtt/mL"),
+                    ],
                 ));
                 b.push(Block::title("3. Infusion Time Duration"));
-                b.push(input(session, "basicTimeVal", None, "e.g. 4", "Infusion time"));
+                b.push(input(
+                    session,
+                    "basicTimeVal",
+                    None,
+                    "e.g. 4",
+                    "Infusion time",
+                ));
                 b.push(select(session, "basicTimeUnit", &TIME_UNITS));
                 b.extend(multi_presets(
                     "Time:",
@@ -379,7 +587,13 @@ fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
                 ));
             } else {
                 b.push(Block::title("3. Observed / Ordered Drop Rate"));
-                b.push(input(session, "basicTargetGtt", Some("gtt/min"), "e.g. 42", "Drop rate in drops per minute"));
+                b.push(input(
+                    session,
+                    "basicTargetGtt",
+                    Some("gtt/min"),
+                    "e.g. 42",
+                    "Drop rate in drops per minute",
+                ));
                 b.extend(presets(
                     "Drop Rate:",
                     "basicTargetGtt",
@@ -395,20 +609,47 @@ fn inputs(session: &Session, drug: &Drug) -> Vec<Block> {
             }
         }
         Formula::WeightDoseCalc => {
-            b.push(mode_switch(fwd, "Dose/kg → Total Dose (Forward)", "Total Dose → Dose/kg (Reverse)"));
+            b.push(mode_switch(
+                fwd,
+                "Dose/kg → Total Dose (Forward)",
+                "Total Dose → Dose/kg (Reverse)",
+            ));
             if fwd {
                 b.push(Block::title("1. Dose Per Kilogram"));
-                b.push(input(session, "basicDosePerKg", None, "e.g. 15", "Dose per kilogram"));
+                b.push(input(
+                    session,
+                    "basicDosePerKg",
+                    None,
+                    "e.g. 15",
+                    "Dose per kilogram",
+                ));
                 b.push(select(session, "basicDosePerKgUnit", &MASS_PER_KG));
-                b.extend(presets("Dose/kg:", "basicDosePerKg", &same(&["5", "10", "15", "20", "25", "50"])));
+                b.extend(presets(
+                    "Dose/kg:",
+                    "basicDosePerKg",
+                    &same(&["5", "10", "15", "20", "25", "50"]),
+                ));
             } else {
                 b.push(Block::title("1. Total Administered Dose"));
-                b.push(input(session, "basicTotalGivenDose", None, "e.g. 300", "Total administered dose"));
+                b.push(input(
+                    session,
+                    "basicTotalGivenDose",
+                    None,
+                    "e.g. 300",
+                    "Total administered dose",
+                ));
                 b.push(select(session, "basicTotalGivenUnit", &MASS));
                 b.extend(presets(
                     "Total Dose:",
                     "basicTotalGivenDose",
-                    &[("100", "100"), ("250", "250"), ("300", "300"), ("500", "500"), ("750", "750"), ("1000", "1,000")],
+                    &[
+                        ("100", "100"),
+                        ("250", "250"),
+                        ("300", "300"),
+                        ("500", "500"),
+                        ("750", "750"),
+                        ("1000", "1,000"),
+                    ],
                 ));
             }
             b.extend(weight_section(session));
@@ -449,7 +690,11 @@ fn f(n: f64, decimals: usize) -> String {
 }
 
 fn step(title: &str, description: impl Into<String>, math: impl Into<String>) -> Step {
-    Step { title: title.into(), description: description.into(), math: math.into() }
+    Step {
+        title: title.into(),
+        description: description.into(),
+        math: math.into(),
+    }
 }
 
 fn detail(label: &str, value: impl Into<String>) -> (String, String) {
@@ -464,8 +709,19 @@ struct Outcome {
     final_value: String,
 }
 
-fn card(label: &str, value: String, unit: impl Into<String>, details: Vec<(String, String)>) -> ResultCard {
-    ResultCard { label: label.into(), value, unit: unit.into(), details, tone: Tone::Neutral }
+fn card(
+    label: &str,
+    value: String,
+    unit: impl Into<String>,
+    details: Vec<(String, String)>,
+) -> ResultCard {
+    ResultCard {
+        label: label.into(),
+        value,
+        unit: unit.into(),
+        details,
+        tone: Tone::Neutral,
+    }
 }
 
 /// A unit select value: `document.getElementById(id)?.value || state.basicUnits?.[key] || 'mg'`.
@@ -504,7 +760,11 @@ fn tablet(session: &Session, fwd: bool) -> Option<Outcome> {
         let frac_text = if frac == 0.0 {
             format!("{} Whole Tablets", s(qty))
         } else {
-            let w = if whole > 0.0 { format!("{} Whole + ", s(whole)) } else { String::new() };
+            let w = if whole > 0.0 {
+                format!("{} Whole + ", s(whole))
+            } else {
+                String::new()
+            };
             format!("{}{} Tablet", w, f(frac, 2))
         };
         let cross = pres_unit != avail_unit;
@@ -513,13 +773,35 @@ fn tablet(session: &Session, fwd: bool) -> Option<Outcome> {
             f(qty, 2),
             "Tablets / Capsules",
             vec![
-                detail("Prescribed Dose", format!("{} {}{}", s(pres), pres_unit, cross_mg(cross, pres_mg, "mg"))),
-                detail("Available Strength", format!("{} {}/tab{}", s(avail), avail_unit, cross_mg(cross, avail_mg, "mg/tab"))),
+                detail(
+                    "Prescribed Dose",
+                    format!(
+                        "{} {}{}",
+                        s(pres),
+                        pres_unit,
+                        cross_mg(cross, pres_mg, "mg")
+                    ),
+                ),
+                detail(
+                    "Available Strength",
+                    format!(
+                        "{} {}/tab{}",
+                        s(avail),
+                        avail_unit,
+                        cross_mg(cross, avail_mg, "mg/tab")
+                    ),
+                ),
                 detail("Tablet Breakdown", frac_text.clone()),
                 detail("Formula", "Prescribed ÷ Available"),
             ],
         );
-        let conv = |mg: f64, u: &str| if cross { format!(" (converted to {} {})", f(mg, 4), u) } else { String::new() };
+        let conv = |mg: f64, u: &str| {
+            if cross {
+                format!(" (converted to {} {})", f(mg, 4), u)
+            } else {
+                String::new()
+            }
+        };
         let steps = vec![
             step(
                 "Step 1: Clinical Values",
@@ -538,9 +820,21 @@ fn tablet(session: &Session, fwd: bool) -> Option<Outcome> {
                 "Step 2: Solve Quantity",
                 "Divide prescribed dose by tablet strength",
                 if cross {
-                    format!("{} mg ÷ {} mg/tab = {} Tablets", f(pres_mg, 4), f(avail_mg, 4), f(qty, 2))
+                    format!(
+                        "{} mg ÷ {} mg/tab = {} Tablets",
+                        f(pres_mg, 4),
+                        f(avail_mg, 4),
+                        f(qty, 2)
+                    )
                 } else {
-                    format!("{} {} ÷ {} {}/tab = {} Tablets", s(pres), pres_unit, s(avail), avail_unit, f(qty, 2))
+                    format!(
+                        "{} {} ÷ {} {}/tab = {} Tablets",
+                        s(pres),
+                        pres_unit,
+                        s(avail),
+                        avail_unit,
+                        f(qty, 2)
+                    )
                 },
             ),
             step(
@@ -584,18 +878,33 @@ fn tablet(session: &Session, fwd: bool) -> Option<Outcome> {
         let steps = vec![
             step(
                 "Step 1: Identify Given Units",
-                format!("Administered Tablets = {} tabs, Tablet Strength = {} {}/tab", s(tabs), s(avail), au),
+                format!(
+                    "Administered Tablets = {} tabs, Tablet Strength = {} {}/tab",
+                    s(tabs),
+                    s(avail),
+                    au
+                ),
                 "Equation: Delivered Dose = Tablets × Strength",
             ),
             step(
                 "Step 2: Multiply Dosage",
                 "Multiply administered tablets by strength per tablet",
-                format!("{} tabs × {} {}/tab = {} {}", s(tabs), s(avail), au, f(total, 2), au),
+                format!(
+                    "{} tabs × {} {}/tab = {} {}",
+                    s(tabs),
+                    s(avail),
+                    au,
+                    f(total, 2),
+                    au
+                ),
             ),
         ];
         Some(Outcome {
             card,
-            equation: format!("Delivered Dose ({}) = Number of Tablets × Available Dose per Tablet ({}/tab)", au, au),
+            equation: format!(
+                "Delivered Dose ({}) = Number of Tablets × Available Dose per Tablet ({}/tab)",
+                au, au
+            ),
             steps,
             final_value: format!("{} {}", f(total, 2), au),
         })
@@ -620,10 +929,19 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
         let qty = (pres_mg / avail_mg) * vol;
         let conc = avail / vol;
         let cross = pu != au;
-        let prescribed = detail("Prescribed Dose", format!("{} {}{}", s(pres), pu, cross_mg(cross, pres_mg, "mg")));
+        let prescribed = detail(
+            "Prescribed Dose",
+            format!("{} {}{}", s(pres), pu, cross_mg(cross, pres_mg, "mg")),
+        );
         if injection {
-            let proof_unit = if to_mg(1.0, pu) <= to_mg(1.0, au) { pu } else { au };
-            let proof = |v: f64, from: &str| js::to_locale_12_significant(convert_mass(v, from, proof_unit));
+            let proof_unit = if to_mg(1.0, pu) <= to_mg(1.0, au) {
+                pu
+            } else {
+                au
+            };
+            let proof = |v: f64, from: &str| {
+                js::to_locale_12_significant(convert_mass(v, from, proof_unit))
+            };
             let card = card(
                 "Required Injectable Volume",
                 f(qty, 2),
@@ -631,7 +949,10 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
                 vec![
                     detail("Vial Concentration", format!("{} {}/mL", f(conc, 2), au)),
                     prescribed,
-                    detail("Vial Total Strength", format!("{} {} in {} mL", s(avail), au, s(vol))),
+                    detail(
+                        "Vial Total Strength",
+                        format!("{} {} in {} mL", s(avail), au, s(vol)),
+                    ),
                     detail(
                         "Formula Proof",
                         format!(
@@ -649,8 +970,20 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
             let steps = vec![
                 step(
                     "Step 1: Reconstitution Concentration",
-                    format!("Reconstituted vial contains {} {} in {} mL diluent", s(avail), au, s(vol)),
-                    format!("Vial Conc = {} {} ÷ {} mL = {} {}/mL", s(avail), au, s(vol), f(conc, 2), au),
+                    format!(
+                        "Reconstituted vial contains {} {} in {} mL diluent",
+                        s(avail),
+                        au,
+                        s(vol)
+                    ),
+                    format!(
+                        "Vial Conc = {} {} ÷ {} mL = {} {}/mL",
+                        s(avail),
+                        au,
+                        s(vol),
+                        f(conc, 2),
+                        au
+                    ),
                 ),
                 step(
                     "Step 2: Solve Injectable Volume",
@@ -678,9 +1011,15 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
                 "mL (Liquid / Suspension)",
                 vec![
                     detail("Stock Concentration", format!("{} {}/mL", f(conc, 2), au)),
-                    detail("Household Teaspoon", format!("{} tsp ({} tbsp)", f(qty / 5.0, 1), f(qty / 15.0, 1))),
+                    detail(
+                        "Household Teaspoon",
+                        format!("{} tsp ({} tbsp)", f(qty / 5.0, 1), f(qty / 15.0, 1)),
+                    ),
                     prescribed,
-                    detail("Stock Formulation", format!("{} {} in {} mL", s(avail), au, s(vol))),
+                    detail(
+                        "Stock Formulation",
+                        format!("{} {} in {} mL", s(avail), au, s(vol)),
+                    ),
                 ],
             );
             let ratio = f(pres_mg / avail_mg, 4);
@@ -688,12 +1027,23 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
                 step(
                     "Step 1: Concentration Determination",
                     format!("Stock bottle contains {} {} in {} mL", s(avail), au, s(vol)),
-                    format!("Stock Conc = {} {} ÷ {} mL = {} {}/mL", s(avail), au, s(vol), f(conc, 2), au),
+                    format!(
+                        "Stock Conc = {} {} ÷ {} mL = {} {}/mL",
+                        s(avail),
+                        au,
+                        s(vol),
+                        f(conc, 2),
+                        au
+                    ),
                 ),
                 step(
                     "Step 2: Calculate Dose Ratio",
                     if cross {
-                        format!("Convert and divide: {} mg ÷ {} mg", f(pres_mg, 4), f(avail_mg, 4))
+                        format!(
+                            "Convert and divide: {} mg ÷ {} mg",
+                            f(pres_mg, 4),
+                            f(avail_mg, 4)
+                        )
                     } else {
                         "Prescribed dose divided by available dose".to_string()
                     },
@@ -776,7 +1126,12 @@ fn liquid_or_injection(session: &Session, fwd: bool, injection: bool) -> Option<
                 ],
             )
         };
-        Some(Outcome { card, equation, steps, final_value: format!("{} {}", f(dose, 2), au) })
+        Some(Outcome {
+            card,
+            equation,
+            steps,
+            final_value: format!("{} {}", f(dose, 2), au),
+        })
     }
 }
 
@@ -797,14 +1152,26 @@ fn iv_flow_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             detail("Macro Drip (15 gtt)", format!("{} gtt/min", f(macro15, 1))),
             detail("Macro Drip (20 gtt)", format!("{} gtt/min", f(macro20, 1))),
             detail("Micro Drip (60 gtt)", format!("{} gtt/min", f(micro60, 1))),
-            detail("Total Volume", format!("{} mL over {} hrs", s(vol), s(hours))),
+            detail(
+                "Total Volume",
+                format!("{} mL over {} hrs", s(vol), s(hours)),
+            ),
         ]);
         // Website unit "mL/hr (cc/hr)", shown in mL.
-        let card = card("IV Infusion Flow Rate", f(rate, 2), "mL/hr (mL/hr)", details);
+        let card = card(
+            "IV Infusion Flow Rate",
+            f(rate, 2),
+            "mL/hr (mL/hr)",
+            details,
+        );
         let steps = vec![
             step(
                 "Step 1: Clinical Values",
-                format!("Total Volume = {} mL, Duration = {} hours", s(vol), s(hours)),
+                format!(
+                    "Total Volume = {} mL, Duration = {} hours",
+                    s(vol),
+                    s(hours)
+                ),
                 "Rate (mL/hr) = Volume ÷ Time",
             ),
             step(
@@ -825,7 +1192,8 @@ fn iv_flow_rate(session: &Session, fwd: bool) -> Option<Outcome> {
         ];
         Some(Outcome {
             card,
-            equation: "Flow Rate (mL/hr) = Total Infusion Volume (mL) ÷ Infusion Duration (hours)".into(),
+            equation: "Flow Rate (mL/hr) = Total Infusion Volume (mL) ÷ Infusion Duration (hours)"
+                .into(),
             steps,
             final_value: format!("{} mL/hr ({} gtt/min)", f(rate, 2), f(macro15, 1)),
         })
@@ -845,7 +1213,12 @@ fn iv_flow_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             detail("Total Volume", format!("{} mL", s(vol))),
             detail("Proof", format!("{} mL ÷ {} mL/hr", s(vol), s(rate))),
         ]);
-        let card = card("Total Infusion Duration", format!("{} hrs", f(hours, 2)), format!("({})", hm), details);
+        let card = card(
+            "Total Infusion Duration",
+            format!("{} hrs", f(hours, 2)),
+            format!("({})", hm),
+            details,
+        );
         let steps = vec![
             step(
                 "Step 1: Parameters",
@@ -865,7 +1238,9 @@ fn iv_flow_rate(session: &Session, fwd: bool) -> Option<Outcome> {
         ];
         Some(Outcome {
             card,
-            equation: "Infusion Duration (hours) = Total Infusion Volume (mL) ÷ Pump Flow Rate (mL/hr)".into(),
+            equation:
+                "Infusion Duration (hours) = Total Infusion Volume (mL) ÷ Pump Flow Rate (mL/hr)"
+                    .into(),
             steps,
             final_value: format!("{} hours ({})", f(hours, 2), hm),
         })
@@ -889,7 +1264,11 @@ fn drop_rate(session: &Session, fwd: bool) -> Option<Outcome> {
         if vol.is_nan() || time_val.is_nan() || time_val <= 0.0 {
             return None;
         }
-        let time_min = if time_unit == "hours" { time_val * 60.0 } else { time_val };
+        let time_min = if time_unit == "hours" {
+            time_val * 60.0
+        } else {
+            time_val
+        };
         let gtt = drops / time_min;
         let equiv = vol / (time_min / 60.0);
         let card = card(
@@ -899,7 +1278,10 @@ fn drop_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             vec![
                 detail("Pump Equivalent", format!("{} mL/hr", f(equiv, 1))),
                 detail("Tubing Drop Factor", format!("{} gtt/mL", s(df))),
-                detail("Total Duration", format!("{} min ({} hrs)", s(time_min), f(time_min / 60.0, 2))),
+                detail(
+                    "Total Duration",
+                    format!("{} min ({} hrs)", s(time_min), f(time_min / 60.0, 2)),
+                ),
                 detail("Total Infusion Drops", format!("{} drops", f(drops, 2))),
             ],
         );
@@ -907,7 +1289,12 @@ fn drop_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             step(
                 "Step 1: Calculate Total Drops",
                 "Multiply container volume by tubing calibration factor",
-                format!("{} mL × {} gtt/mL = {} total drops", s(vol), s(df), f(drops, 2)),
+                format!(
+                    "{} mL × {} gtt/mL = {} total drops",
+                    s(vol),
+                    s(df),
+                    f(drops, 2)
+                ),
             ),
             step(
                 "Step 2: Convert Duration to Minutes",
@@ -917,7 +1304,12 @@ fn drop_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             step(
                 "Step 3: Solve Gravity Drop Rate",
                 "Total drops divided by total minutes",
-                format!("{} drops ÷ {} min = {} gtt/min", f(drops, 2), s(time_min), f(gtt, 1)),
+                format!(
+                    "{} drops ÷ {} min = {} gtt/min",
+                    f(drops, 2),
+                    s(time_min),
+                    f(gtt, 1)
+                ),
             ),
         ];
         Some(Outcome {
@@ -946,16 +1338,29 @@ fn drop_rate(session: &Session, fwd: bool) -> Option<Outcome> {
             ],
         );
         let steps = vec![
-            step("Step 1: Total Drops", "Volume × Drop Factor", format!("{} mL × {} gtt/mL = {} drops", s(vol), s(df), f(drops, 2))),
+            step(
+                "Step 1: Total Drops",
+                "Volume × Drop Factor",
+                format!("{} mL × {} gtt/mL = {} drops", s(vol), s(df), f(drops, 2)),
+            ),
             step(
                 "Step 2: Solve Time in Minutes",
                 "Total drops divided by drop rate",
-                format!("{} drops ÷ {} gtt/min = {} min", f(drops, 2), s(target), f(time_min, 1)),
+                format!(
+                    "{} drops ÷ {} gtt/min = {} min",
+                    f(drops, 2),
+                    s(target),
+                    f(time_min, 1)
+                ),
             ),
             step(
                 "Step 3: Convert to Hours & Minutes",
                 format!("{} min ÷ 60", f(time_min, 1)),
-                format!("{} hours and {} minutes", s(hours.floor()), s(js::round(time_min % 60.0))),
+                format!(
+                    "{} hours and {} minutes",
+                    s(hours.floor()),
+                    s(js::round(time_min % 60.0))
+                ),
             ),
         ];
         Some(Outcome {
@@ -990,19 +1395,34 @@ fn weight_dose(session: &Session, fwd: bool) -> Option<Outcome> {
         details.extend([
             detail("Dose per kg", format!("{} {}/kg", s(per_kg), unit)),
             detail("Patient Weight", format!("{} kg", s(wt))),
-            detail("Daily BID (q12h)", format!("{} {}/day", f(req * 2.0, 2), unit)),
+            detail(
+                "Daily BID (q12h)",
+                format!("{} {}/day", f(req * 2.0, 2), unit),
+            ),
         ]);
         let card = card("Required Total Dose", f(req, 2), unit, details);
         let mut steps = vec![
             step(
                 "Step 1: Clinical Values",
-                format!("Dose Specification = {} {}/kg, Patient Weight = {} kg", s(per_kg), unit, s(wt)),
+                format!(
+                    "Dose Specification = {} {}/kg, Patient Weight = {} kg",
+                    s(per_kg),
+                    unit,
+                    s(wt)
+                ),
                 "Total Dose = Dose/kg × Weight",
             ),
             step(
                 "Step 2: Solve Total Dose",
                 "Multiply dose per kg by patient weight",
-                format!("{} {}/kg × {} kg = {} {}", s(per_kg), unit, s(wt), f(req, 2), unit),
+                format!(
+                    "{} {}/kg × {} kg = {} {}",
+                    s(per_kg),
+                    unit,
+                    s(wt),
+                    f(req, 2),
+                    unit
+                ),
             ),
         ];
         if let Some((label, value)) = &alt {
@@ -1011,7 +1431,10 @@ fn weight_dose(session: &Session, fwd: bool) -> Option<Outcome> {
         let alt_text = alt.map(|(_, v)| format!(" ({})", v)).unwrap_or_default();
         Some(Outcome {
             card,
-            equation: format!("Required Total Dose ({}) = Dose per Kilogram ({}/kg) × Patient Weight (kg)", unit, unit),
+            equation: format!(
+                "Required Total Dose ({}) = Dose per Kilogram ({}/kg) × Patient Weight (kg)",
+                unit, unit
+            ),
             steps,
             final_value: format!("{} {}{}", f(req, 2), unit, alt_text),
         })
@@ -1036,13 +1459,25 @@ fn weight_dose(session: &Session, fwd: bool) -> Option<Outcome> {
         let steps = vec![
             step(
                 "Step 1: Clinical Values",
-                format!("Total Given Dose = {} {}, Patient Weight = {} kg", s(total), unit, s(wt)),
+                format!(
+                    "Total Given Dose = {} {}, Patient Weight = {} kg",
+                    s(total),
+                    unit,
+                    s(wt)
+                ),
                 "Dose/kg = Total Dose ÷ Weight",
             ),
             step(
                 "Step 2: Solve Delivered Dose/kg",
                 "Divide total administered dose by patient weight",
-                format!("{} {} ÷ {} kg = {} {}/kg", s(total), unit, s(wt), f(per_kg, 2), unit),
+                format!(
+                    "{} {} ÷ {} kg = {} {}/kg",
+                    s(total),
+                    unit,
+                    s(wt),
+                    f(per_kg, 2),
+                    unit
+                ),
             ),
         ];
         Some(Outcome {
@@ -1076,7 +1511,9 @@ fn result_blocks(session: &Session, drug: &Drug) -> Vec<Block> {
     let Some(o) = outcome(session, drug) else {
         return vec![Block::Card {
             title: "Enter Values or Tap a Preset".into(),
-            text: "The answer and complete step-by-step math will generate automatically as you type.".into(),
+            text:
+                "The answer and complete step-by-step math will generate automatically as you type."
+                    .into(),
             tone: Tone::Neutral,
         }];
     };

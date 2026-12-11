@@ -8,16 +8,27 @@ use crate::panels::{number_field, PanelField};
 use crate::session::{Session, State};
 use crate::view::{Action, Block, Choice, Field, FieldKind, ResultCard, Tone};
 
-pub const DRIP_SETS: [(&str, &str); 3] =
-    [("15", "Macro drip (15 gtt/mL)"), ("20", "Macro drip (20 gtt/mL)"), ("60", "Micro drip (60 gtt/mL)")];
+pub const DRIP_SETS: [(&str, &str); 3] = [
+    ("15", "Macro drip (15 gtt/mL)"),
+    ("20", "Macro drip (20 gtt/mL)"),
+    ("60", "Micro drip (60 gtt/mL)"),
+];
 
 /// The fields of the start time section and of the custom volume section.
 pub fn fields(state: &State, with_custom_volume: bool) -> Vec<PanelField> {
     let mut f = vec![("ivStart", state.iv_start.clone(), FieldKind::DateTime)];
     if with_custom_volume {
-        f.push(("ivCustomVolume", state.iv_custom_volume.clone(), FieldKind::Number));
+        f.push((
+            "ivCustomVolume",
+            state.iv_custom_volume.clone(),
+            FieldKind::Number,
+        ));
         // A select keeps the selected option, else the first option.
-        let set = if DRIP_SETS.iter().any(|(v, _)| *v == state.iv_drip_set) { state.iv_drip_set.clone() } else { "15".into() };
+        let set = if DRIP_SETS.iter().any(|(v, _)| *v == state.iv_drip_set) {
+            state.iv_drip_set.clone()
+        } else {
+            "15".into()
+        };
         f.push(("ivDripSet", set, FieldKind::Select));
     }
     f
@@ -74,7 +85,10 @@ pub fn end_line(state: &State, run_hours: f64) -> Option<(String, String)> {
 fn hours_text(hours: f64) -> (String, String) {
     let hrs_int = hours.floor();
     let mins_int = js::round((hours % 1.0) * 60.0);
-    (format!("{} hrs", format_number(hours, 2)), format!("{}h {}m", js::to_string(hrs_int), js::to_string(mins_int)))
+    (
+        format!("{} hrs", format_number(hours, 2)),
+        format!("{}h {}m", js::to_string(hrs_int), js::to_string(mins_int)),
+    )
 }
 
 /// `renderIvVolumeTable(flowRate)`: the hours-to-run table and the custom bag result.
@@ -89,7 +103,11 @@ pub fn volume_table(state: &State, rate: f64) -> Vec<Block> {
             let hours = vol / rate;
             let (hrs, hm) = hours_text(hours);
             let end = ivtime::end_text(&state.iv_start, hours).unwrap_or_else(|| "-".to_string());
-            vec![format!("{} mL", js::to_string(vol)), format!("{} ({})", hrs, hm), end]
+            vec![
+                format!("{} mL", js::to_string(vol)),
+                format!("{} ({})", hrs, hm),
+                end,
+            ]
         })
         .collect();
     let mut blocks = vec![Block::Table {
@@ -112,16 +130,31 @@ fn custom_result(state: &State, rate: f64) -> Option<Block> {
     let end = ivtime::end_text(&state.iv_start, hours).unwrap_or_else(|| "-".to_string());
     let df = js::parse_float(&state.iv_drip_set);
     let drop_factor = if js::truthy(df) { df } else { 15.0 };
-    let drip_type = if drop_factor == 60.0 { "Micro drip" } else { "Macro drip" };
+    let drip_type = if drop_factor == 60.0 {
+        "Micro drip"
+    } else {
+        "Macro drip"
+    };
     let gtt_per_min = (rate * drop_factor) / 60.0;
     Some(Block::Result(ResultCard {
-        label: format!("Custom Bag Result: {} ({} gtt/mL)", drip_type, js::to_string(drop_factor)),
+        label: format!(
+            "Custom Bag Result: {} ({} gtt/mL)",
+            drip_type,
+            js::to_string(drop_factor)
+        ),
         value: hrs,
-        unit: format!("{} mL at {} mL/hr", js::to_string(vol), format_number(rate, 2)),
+        unit: format!(
+            "{} mL at {} mL/hr",
+            js::to_string(vol),
+            format_number(rate, 2)
+        ),
         details: vec![
             ("Hours to Run".into(), hm),
             ("Ends".into(), end),
-            ("Drops per Minute".into(), format!("{} gtt/min", format_number(gtt_per_min, 1))),
+            (
+                "Drops per Minute".into(),
+                format!("{} gtt/min", format_number(gtt_per_min, 1)),
+            ),
         ],
         tone: Tone::Neutral,
     }))

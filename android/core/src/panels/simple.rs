@@ -45,25 +45,56 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
         Block::title("Patient Type"),
         Block::Choices(vec![
             Choice {
-                lines: vec!["Adult".into(), format!("Factor: {}", js_str(drug.adult_factor))],
+                lines: vec![
+                    "Adult".into(),
+                    format!("Factor: {}", js_str(drug.adult_factor)),
+                ],
                 active: state.patient_type == PatientType::Adult,
                 action: Action::new("setPatientType", "adult"),
             },
             Choice {
-                lines: vec!["Pediatric".into(), format!("Factor: {}", js_str(drug.peds_factor))],
+                lines: vec![
+                    "Pediatric".into(),
+                    format!("Factor: {}", js_str(drug.peds_factor)),
+                ],
                 active: state.patient_type == PatientType::Pedia,
                 action: Action::new("setPatientType", "pedia"),
             },
         ]),
         Block::title("Patient Weight"),
-        number_field("calcWeight", &field("calcWeight"), None, Some("kg"), "Enter weight", "Patient weight in kg"),
+        number_field(
+            "calcWeight",
+            &field("calcWeight"),
+            None,
+            Some("kg"),
+            "Enter weight",
+            "Patient weight in kg",
+        ),
     ];
-    let lab_label = if is_k { "Patient's K⁺ Level" } else { "Patient's Na⁺ Level" };
+    let lab_label = if is_k {
+        "Patient's K⁺ Level"
+    } else {
+        "Patient's Na⁺ Level"
+    };
     b.push(Block::title(lab_label));
-    b.push(number_field("calcLabValue", &field("calcLabValue"), None, Some("mEq/L"), "Enter value", &format!("{} in mEq/L", lab_label)));
+    b.push(number_field(
+        "calcLabValue",
+        &field("calcLabValue"),
+        None,
+        Some("mEq/L"),
+        "Enter value",
+        &format!("{} in mEq/L", lab_label),
+    ));
     if is_k {
         b.push(Block::title("IVF Volume (for mixing)"));
-        b.push(number_field("calcIvfVol", &field("calcIvfVol"), None, Some("mL"), "e.g. 250", "IVF volume for mixing in mL"));
+        b.push(number_field(
+            "calcIvfVol",
+            &field("calcIvfVol"),
+            None,
+            Some("mL"),
+            "e.g. 250",
+            "IVF volume for mixing in mL",
+        ));
     }
 
     let pedia = state.patient_type == PatientType::Pedia;
@@ -71,7 +102,11 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
         if is_k {
             // parseFloat(document.getElementById('calcIvfVol')?.value || 250)
             let ivf_text = field("calcIvfVol");
-            let ivf = if ivf_text.is_empty() { 250.0 } else { js::parse_float(&ivf_text) };
+            let ivf = if ivf_text.is_empty() {
+                250.0
+            } else {
+                js::parse_float(&ivf_text)
+            };
             let total = r.stock_ml + ivf;
             b.push(Block::Result(ResultCard {
                 label: "K⁺ Deficit".into(),
@@ -105,7 +140,10 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
                 title: None,
                 rows: vec![
                     ("Na⁺ Deficit".into(), format!("{} mEq", fmt(r.deficit))),
-                    ("Maintenance (wt × 2)".into(), format!("{} mEq", fmt(r.maintenance))),
+                    (
+                        "Maintenance (wt × 2)".into(),
+                        format!("{} mEq", fmt(r.maintenance)),
+                    ),
                     ("Total Replacement".into(), format!("{} mEq", fmt(r.total))),
                 ],
                 tone: Tone::Success,
@@ -119,7 +157,11 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
 pub fn bicarb_fields(state: &State) -> Vec<PanelField> {
     vec![
         ("calcWeight", state.weight.clone(), FieldKind::Number),
-        ("calcBaseDeficit", state.base_deficit.clone(), FieldKind::Number),
+        (
+            "calcBaseDeficit",
+            state.base_deficit.clone(),
+            FieldKind::Number,
+        ),
     ]
 }
 
@@ -128,9 +170,23 @@ pub fn bicarb_page(session: &Session, drug: &Drug) -> Vec<Block> {
     let field = |id: &str| session.field(id).unwrap_or_default().to_string();
     let mut b = vec![
         Block::title("Patient Weight"),
-        number_field("calcWeight", &field("calcWeight"), None, Some("kg"), "Enter weight", "Patient weight in kg"),
+        number_field(
+            "calcWeight",
+            &field("calcWeight"),
+            None,
+            Some("kg"),
+            "Enter weight",
+            "Patient weight in kg",
+        ),
         Block::title("Base Deficit"),
-        number_field("calcBaseDeficit", &field("calcBaseDeficit"), None, Some("mEq/L"), "Enter base deficit", "Base deficit in mEq/L"),
+        number_field(
+            "calcBaseDeficit",
+            &field("calcBaseDeficit"),
+            None,
+            Some("mEq/L"),
+            "Enter base deficit",
+            "Base deficit in mEq/L",
+        ),
     ];
     if let Some((full, half)) = calc::bicarb_deficit(&state.base_deficit, &state.weight) {
         b.push(Block::Rows {

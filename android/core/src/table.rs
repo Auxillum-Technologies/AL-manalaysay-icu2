@@ -138,7 +138,10 @@ impl DosingTable {
     }
 
     fn with_message(drug: &'static Drug, conc_label: &str, message: String) -> DosingTable {
-        DosingTable { message: Some(message), ..DosingTable::new(drug, conc_label, None) }
+        DosingTable {
+            message: Some(message),
+            ..DosingTable::new(drug, conc_label, None)
+        }
     }
 
     /// `data.weight ? data.weight + ' kg' : otherwise`.
@@ -166,7 +169,12 @@ impl DosingTable {
         if self.message.is_some() {
             return self.medication();
         }
-        format!("{} - {} | Weight: {}", self.medication(), self.conc_label, self.weight_text("Standard"))
+        format!(
+            "{} - {} | Weight: {}",
+            self.medication(),
+            self.conc_label,
+            self.weight_text("Standard")
+        )
     }
 
     /// The information boxes above the table: label and value.
@@ -210,7 +218,11 @@ impl DosingTable {
                         format!("{} gtts/min", t)
                     }
                 };
-                let rate = if r.rate_text.contains(' ') { r.rate_text.clone() } else { format!("{} mL/hr", r.rate_text) };
+                let rate = if r.rate_text.contains(' ') {
+                    r.rate_text.clone()
+                } else {
+                    format!("{} mL/hr", r.rate_text)
+                };
                 [
                     col(r, 0, || r.dose_text.clone()),
                     col(r, 1, || rate.clone()),
@@ -299,7 +311,9 @@ pub fn export_rows(table: &DosingTable) -> Vec<Vec<String>> {
             col(r, 2, || r.macro_text.clone()),
             col(r, 3, || r.micro_text.clone()),
             col(r, 4, || r.hourly_text.clone()),
-            col(r, 5, || r.proof.clone()).replace('×', "*").replace('÷', "/"),
+            col(r, 5, || r.proof.clone())
+                .replace('×', "*")
+                .replace('÷', "/"),
         ]);
     }
     out
@@ -307,7 +321,10 @@ pub fn export_rows(table: &DosingTable) -> Vec<Vec<String>> {
 
 /// `generateDosingTableData(drug)` for the open drug.
 pub fn table_data(session: &Session) -> DosingTable {
-    let drug = session.drug.or_else(|| crate::model::drug("dopamine")).expect("the drug data has Dopamine");
+    let drug = session
+        .drug
+        .or_else(|| crate::model::drug("dopamine"))
+        .expect("the drug data has Dopamine");
     let state = &session.state;
     let weight = or(js::parse_float(&state.weight), None, 70.0);
     match drug.formula {
@@ -327,8 +344,14 @@ pub fn table_data(session: &Session) -> DosingTable {
 }
 
 fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
-    let conc = or(session.field_number("fentanylConc"), Some(session.state.fentanyl_conc), 50.0);
-    let volumes = [0.1, 0.2, 0.25, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0];
+    let conc = or(
+        session.field_number("fentanylConc"),
+        Some(session.state.fentanyl_conc),
+        50.0,
+    );
+    let volumes = [
+        0.1, 0.2, 0.25, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0,
+    ];
     let mut t = DosingTable::new(drug, format!("Fentanyl Solution: {} mcg/mL", s(conc)), None);
     t.custom_headers = Some([
         "Column 1: Volume (mL)".to_string(),
@@ -345,7 +368,12 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
             let dose_mg = dose_selected / 1000.0;
             let dose_std50 = v * 50.0;
             let dose_pedia4 = v * 4.0;
-            let proof = format!("{} mL × {} mcg/mL = {} mcg", s(v), s(conc), n2(dose_selected));
+            let proof = format!(
+                "{} mL × {} mcg/mL = {} mcg",
+                s(v),
+                s(conc),
+                n2(dose_selected)
+            );
             TableRow {
                 dose: v,
                 rate: dose_selected,
@@ -373,10 +401,24 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
 /// (app.js generateDosingTableData, tabletCalc). The app uses the evident intent: the
 /// tablet strength unit from the unit selector, as the liquid branch declares it.
 fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
-    let avail = or(session.field_number("basicAvailableDose"), drug.example.available, 250.0);
-    let avail_unit = basic_unit(session, "basicAvailableUnit", &session.state.basic_units.available);
-    let doses = [62.5, 125.0, 250.0, 375.0, 500.0, 625.0, 750.0, 875.0, 1000.0, 1250.0, 1500.0, 2000.0];
-    let mut t = DosingTable::new(drug, format!("Tablet Strength: {} {}/tab", s(avail), avail_unit), None);
+    let avail = or(
+        session.field_number("basicAvailableDose"),
+        drug.example.available,
+        250.0,
+    );
+    let avail_unit = basic_unit(
+        session,
+        "basicAvailableUnit",
+        &session.state.basic_units.available,
+    );
+    let doses = [
+        62.5, 125.0, 250.0, 375.0, 500.0, 625.0, 750.0, 875.0, 1000.0, 1250.0, 1500.0, 2000.0,
+    ];
+    let mut t = DosingTable::new(
+        drug,
+        format!("Tablet Strength: {} {}/tab", s(avail), avail_unit),
+        None,
+    );
     t.custom_headers = headers([
         "Column 1: Prescribed Dose (mg)",
         "Column 2: Required Tablets",
@@ -394,7 +436,11 @@ fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
             let frac_text = if frac == 0.0 {
                 format!("{} tab(s)", s(whole))
             } else {
-                let lead = if whole > 0.0 { format!("{} tab + ", s(whole)) } else { String::new() };
+                let lead = if whole > 0.0 {
+                    format!("{} tab + ", s(whole))
+                } else {
+                    String::new()
+                };
                 format!("{}{} tab", lead, n2(frac))
             };
             column_row(
@@ -421,8 +467,11 @@ fn liquid(session: &Session, drug: &'static Drug) -> DosingTable {
         drug.example.available,
         if is_liquid { 125.0 } else { 1000.0 },
     );
-    let avail_vol =
-        or(session.field_number("basicAvailVol"), drug.example.avail_vol, if is_liquid { 5.0 } else { 10.0 });
+    let avail_vol = or(
+        session.field_number("basicAvailVol"),
+        drug.example.avail_vol,
+        if is_liquid { 5.0 } else { 10.0 },
+    );
     let units = &session.state.basic_units;
     let pres_unit = basic_unit(session, "basicPrescribedUnit", &units.prescribed);
     let avail_unit = basic_unit(session, "basicAvailableUnit", &units.available);
@@ -431,18 +480,44 @@ fn liquid(session: &Session, drug: &'static Drug) -> DosingTable {
     let stock_text = if pres_unit == avail_unit {
         format!("{} {}", s(avail), avail_unit)
     } else {
-        format!("{} {} ({} {})", s(avail), avail_unit, num(avail_in_pres, 4), pres_unit)
+        format!(
+            "{} {} ({} {})",
+            s(avail),
+            avail_unit,
+            num(avail_in_pres, 4),
+            pres_unit
+        )
     };
     let base: &[f64] = if is_liquid {
-        &[50.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 375.0, 500.0, 750.0, 1000.0]
+        &[
+            50.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 375.0, 500.0, 750.0, 1000.0,
+        ]
     } else {
-        &[100.0, 200.0, 250.0, 400.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 2000.0]
+        &[
+            100.0, 200.0, 250.0, 400.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 2000.0,
+        ]
     };
-    let doses: Vec<f64> = if pres_unit == "g" { base.iter().map(|d| d / 1000.0).collect() } else { base.to_vec() };
-    let conc_label = if is_liquid {
-        format!("Stock: {} / {} mL ({} {}/mL)", stock_text, s(avail_vol), num(conc, 4), pres_unit)
+    let doses: Vec<f64> = if pres_unit == "g" {
+        base.iter().map(|d| d / 1000.0).collect()
     } else {
-        format!("Vial: {} in {} mL ({} {}/mL)", stock_text, s(avail_vol), num(conc, 4), pres_unit)
+        base.to_vec()
+    };
+    let conc_label = if is_liquid {
+        format!(
+            "Stock: {} / {} mL ({} {}/mL)",
+            stock_text,
+            s(avail_vol),
+            num(conc, 4),
+            pres_unit
+        )
+    } else {
+        format!(
+            "Vial: {} in {} mL ({} {}/mL)",
+            stock_text,
+            s(avail_vol),
+            num(conc, 4),
+            pres_unit
+        )
     };
     let mut t = DosingTable::new(drug, conc_label, None);
     t.custom_headers = Some(if is_liquid {
@@ -502,10 +577,16 @@ fn liquid(session: &Session, drug: &'static Drug) -> DosingTable {
     t
 }
 
-const HOURS: [f64; 13] = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0];
+const HOURS: [f64; 13] = [
+    0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0,
+];
 
 fn iv_flow_rate(session: &Session, drug: &'static Drug) -> DosingTable {
-    let vol = or(session.field_number("basicTotalVol"), drug.example.volume, 1000.0);
+    let vol = or(
+        session.field_number("basicTotalVol"),
+        drug.example.volume,
+        1000.0,
+    );
     let mut t = DosingTable::new(drug, format!("Total Infusion: {} mL", s(vol)), None);
     t.custom_headers = headers([
         "Column 1: Infusion Duration",
@@ -539,9 +620,21 @@ fn iv_flow_rate(session: &Session, drug: &'static Drug) -> DosingTable {
 }
 
 fn drop_rate(session: &Session, drug: &'static Drug) -> DosingTable {
-    let vol = or(session.field_number("basicTotalVol"), drug.example.volume, 500.0);
-    let drop_factor = or(session.field_number("basicDropFactor"), drug.example.drop_factor, 20.0);
-    let label = format!("Volume: {} mL | Drop Factor: {} gtt/mL", s(vol), s(drop_factor));
+    let vol = or(
+        session.field_number("basicTotalVol"),
+        drug.example.volume,
+        500.0,
+    );
+    let drop_factor = or(
+        session.field_number("basicDropFactor"),
+        drug.example.drop_factor,
+        20.0,
+    );
+    let label = format!(
+        "Volume: {} mL | Drop Factor: {} gtt/mL",
+        s(vol),
+        s(drop_factor)
+    );
     let mut t = DosingTable::new(drug, label, None);
     t.custom_headers = headers([
         "Column 1: Infusion Duration",
@@ -566,7 +659,13 @@ fn drop_rate(session: &Session, drug: &'static Drug) -> DosingTable {
                     format!("{} gtts/min", num(gtt_min, 1)),
                     format!("{} gtt/mL", s(drop_factor)),
                     format!("{} mL Total", s(vol)),
-                    format!("({} mL × {}) ÷ {} min = {} gtt/min", s(vol), s(drop_factor), s(mins), num(gtt_min, 1)),
+                    format!(
+                        "({} mL × {}) ÷ {} min = {} gtt/min",
+                        s(vol),
+                        s(drop_factor),
+                        s(mins),
+                        num(gtt_min, 1)
+                    ),
                 ],
             )
         })
@@ -575,15 +674,33 @@ fn drop_rate(session: &Session, drug: &'static Drug) -> DosingTable {
 }
 
 fn weight_dose(session: &Session, drug: &'static Drug) -> DosingTable {
-    let dose_per_kg = or(session.field_number("basicDosePerKg"), drug.example.dose_per_kg, 15.0);
-    let unit = basic_unit(session, "basicDosePerKgUnit", &session.state.basic_units.dose_per_kg);
+    let dose_per_kg = or(
+        session.field_number("basicDosePerKg"),
+        drug.example.dose_per_kg,
+        15.0,
+    );
+    let unit = basic_unit(
+        session,
+        "basicDosePerKgUnit",
+        &session.state.basic_units.dose_per_kg,
+    );
     let alt_unit = if unit == "mg" { "g" } else { "mg" };
-    let weights = [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0];
-    let mut t = DosingTable::new(drug, format!("Prescribed: {} {}/kg", s(dose_per_kg), unit), None);
+    let weights = [
+        5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0,
+    ];
+    let mut t = DosingTable::new(
+        drug,
+        format!("Prescribed: {} {}/kg", s(dose_per_kg), unit),
+        None,
+    );
     t.custom_headers = Some([
         "Column 1: Patient Weight (kg)".to_string(),
         format!("Column 2: Total Required Dose ({})", unit),
-        format!("Column 3: {} Equivalent ({})", if alt_unit == "g" { "Gram" } else { "Milligram" }, alt_unit),
+        format!(
+            "Column 3: {} Equivalent ({})",
+            if alt_unit == "g" { "Gram" } else { "Milligram" },
+            alt_unit
+        ),
         "Column 4: Dose/kg Specification".to_string(),
         "Column 5: Regimen Note".to_string(),
         "Column 6: Computation Formula Proof".to_string(),
@@ -602,7 +719,14 @@ fn weight_dose(session: &Session, drug: &'static Drug) -> DosingTable {
                     format!("{} {}", num(tot_alt, 3), alt_unit),
                     format!("{} {}/kg", s(dose_per_kg), unit),
                     format!("Single: {} {}", n2(tot), unit),
-                    format!("{} {}/kg × {} kg = {} {}", s(dose_per_kg), unit, s(w), n2(tot), unit),
+                    format!(
+                        "{} {}/kg × {} kg = {} {}",
+                        s(dose_per_kg),
+                        unit,
+                        s(w),
+                        n2(tot),
+                        unit
+                    ),
                 ],
             )
         })
@@ -655,8 +779,16 @@ fn electrolyte(drug: &'static Drug, weight: f64) -> DosingTable {
 fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
     let amount = js::parse_float(&state.custom_drug_amount);
     let vol = js::parse_float(&state.custom_total_vol);
-    let drug_unit = if state.custom_drug_unit.is_empty() { "mg" } else { state.custom_drug_unit.as_str() };
-    let dose_unit = if state.custom_dose_unit.is_empty() { "mcg/kg/min" } else { state.custom_dose_unit.as_str() };
+    let drug_unit = if state.custom_drug_unit.is_empty() {
+        "mg"
+    } else {
+        state.custom_drug_unit.as_str()
+    };
+    let dose_unit = if state.custom_dose_unit.is_empty() {
+        "mcg/kg/min"
+    } else {
+        state.custom_dose_unit.as_str()
+    };
     let mut missing = Vec::new();
     if !(amount > 0.0) {
         missing.push("amount");
@@ -678,9 +810,17 @@ fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
     let weight_based = dose_unit.contains("/kg/");
     let typed_weight = js::parse_float(&state.weight);
     if weight_based && !(typed_weight > 0.0) {
-        return DosingTable::with_message(drug, "Custom Drip", "Enter the patient weight in the calculator first.".into());
+        return DosingTable::with_message(
+            drug,
+            "Custom Drip",
+            "Enter the patient weight in the calculator first.".into(),
+        );
     }
-    let table_weight = if weight_based { Some(typed_weight) } else { None };
+    let table_weight = if weight_based {
+        Some(typed_weight)
+    } else {
+        None
+    };
     let conc_per_ml = calc::custom_drip_conc_per_ml(amount, drug_unit, vol);
     let base_unit = if drug_unit == "units" { "units" } else { "mcg" };
     let label = format!(
@@ -726,7 +866,12 @@ fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
 fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     let mut conc: Option<Conc> = None;
     if state.selected_volume == "custom" || state.selected_conc == ConcSelection::Custom {
-        match calc::resolve_custom_mix(drug, &state.selected_volume, &state.preset_custom_vol, &state.preset_custom_amt) {
+        match calc::resolve_custom_mix(
+            drug,
+            &state.selected_volume,
+            &state.preset_custom_vol,
+            &state.preset_custom_amt,
+        ) {
             CustomMix::Conc(c) => conc = Some(c),
             CustomMix::Missing(m) => {
                 let message = calc::custom_mix_missing_text(&m, "in the calculator first");
@@ -736,14 +881,23 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     }
 
     // Heparin units/kg/hr: the rates depend on the weight, so the table uses only a typed weight.
-    let heparin_weight_mode = drug.formula == Formula::Heparin && state.heparin_mode == HeparinMode::UnitsPerKgPerHr;
+    let heparin_weight_mode =
+        drug.formula == Formula::Heparin && state.heparin_mode == HeparinMode::UnitsPerKgPerHr;
     let typed_weight = js::parse_float(&state.weight);
     if heparin_weight_mode && !(typed_weight > 0.0) {
-        return DosingTable::with_message(drug, "", "Enter the patient weight in the calculator first.".into());
+        return DosingTable::with_message(
+            drug,
+            "",
+            "Enter the patient weight in the calculator first.".into(),
+        );
     }
 
     if conc.is_none() && !drug.volumes.is_empty() {
-        let concs = drug.volume(&state.selected_volume).or(drug.volumes.first()).map(|v| v.mixtures).unwrap_or(&[]);
+        let concs = drug
+            .volume(&state.selected_volume)
+            .or(drug.volumes.first())
+            .map(|v| v.mixtures)
+            .unwrap_or(&[]);
         let idx = match state.selected_conc {
             ConcSelection::Index(i) if i < concs.len() => i,
             _ => 0,
@@ -773,25 +927,49 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     let conc_label = match conc.note.as_deref() {
         Some(n) if !n.is_empty() => n.to_string(),
         _ => {
-            let label = if conc.label.is_empty() { "Standard" } else { conc.label.as_str() };
-            format!("{} ({} {})", label, n2(conc_val), if units { "U/mL" } else { "mcg/mL" })
+            let label = if conc.label.is_empty() {
+                "Standard"
+            } else {
+                conc.label.as_str()
+            };
+            format!(
+                "{} ({} {})",
+                label,
+                n2(conc_val),
+                if units { "U/mL" } else { "mcg/mL" }
+            )
         }
     };
-    let table_dose_unit = if heparin_weight_mode { "units/kg/hr" } else { drug.dose_unit };
+    let table_dose_unit = if heparin_weight_mode {
+        "units/kg/hr"
+    } else {
+        drug.dose_unit
+    };
 
     let range_min = drug.dose_range.map(|r| r.min);
     let range_max = drug.dose_range.map(|r| r.max);
     let (min_dose, max_dose) = match drug.formula {
-        Formula::DosePerHour => (or(calc::val(range_min), None, 1.0), or(calc::val(range_max), None, 50.0)),
-        Formula::Heparin => (or(calc::val(range_min), None, 10.0), or(calc::val(range_max), None, 25.0)),
-        _ => (or(calc::val(range_min), None, 0.01), or(calc::val(range_max), None, 3.0)),
+        Formula::DosePerHour => (
+            or(calc::val(range_min), None, 1.0),
+            or(calc::val(range_max), None, 50.0),
+        ),
+        Formula::Heparin => (
+            or(calc::val(range_min), None, 10.0),
+            or(calc::val(range_max), None, 25.0),
+        ),
+        _ => (
+            or(calc::val(range_min), None, 0.01),
+            or(calc::val(range_max), None, 3.0),
+        ),
     };
     let doses = dose_list(drug, heparin_weight_mode, min_dose, max_dose, weight);
 
     let mut t = DosingTable::new(drug, conc_label, Some(weight));
     t.dose_unit = Some(table_dose_unit.to_string());
     for d in doses {
-        let Some(result) = calc::dose_to_rate(drug, state.heparin_mode, d, weight, &conc) else { continue };
+        let Some(result) = calc::dose_to_rate(drug, state.heparin_mode, d, weight, &conc) else {
+            continue;
+        };
         let rate = result.rate;
         let macro_gtts = (rate * 15.0) / 60.0;
         let micro_gtts = rate;
@@ -800,22 +978,43 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
                 let n = d * weight * 60.0;
                 (
                     format!("{} mcg/hr ({} mg/hr)", n2(n), n2(n / 1000.0)),
-                    format!("({} × {} × 60) ÷ {} = {} mL/hr", s(d), s(weight), n2(conc_val), n2(rate)),
+                    format!(
+                        "({} × {} × 60) ÷ {} = {} mL/hr",
+                        s(d),
+                        s(weight),
+                        n2(conc_val),
+                        n2(rate)
+                    ),
                 )
             }
             Formula::WeightPerHour => {
                 let n = d * weight;
                 (
                     format!("{} mcg/hr", n2(n)),
-                    format!("({} × {}) ÷ {} = {} mL/hr", s(d), s(weight), n2(conc_val), n2(rate)),
+                    format!(
+                        "({} × {}) ÷ {} = {} mL/hr",
+                        s(d),
+                        s(weight),
+                        n2(conc_val),
+                        n2(rate)
+                    ),
                 )
             }
             Formula::DosePerHour | Formula::DosePerMin => {
-                let mg_per_ml = if calc::truthy(conc.mg_per_ml) { calc::val(conc.mg_per_ml) } else { conc_val / 1000.0 };
+                let mg_per_ml = if calc::truthy(conc.mg_per_ml) {
+                    calc::val(conc.mg_per_ml)
+                } else {
+                    conc_val / 1000.0
+                };
                 let is_min = drug.formula == Formula::DosePerMin;
                 let hourly_mg = if is_min { d * 60.0 } else { d };
                 let proof = if is_min {
-                    format!("({} × 60) ÷ {} = {} mL/hr", s(d), num(mg_per_ml, 3), n2(rate))
+                    format!(
+                        "({} × 60) ÷ {} = {} mL/hr",
+                        s(d),
+                        num(mg_per_ml, 3),
+                        n2(rate)
+                    )
                 } else {
                     format!("{} ÷ {} = {} mL/hr", s(d), num(mg_per_ml, 3), n2(rate))
                 };
@@ -824,7 +1023,13 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
             Formula::Heparin => {
                 let hourly_units = if heparin_weight_mode { d * weight } else { d };
                 let proof = if heparin_weight_mode {
-                    format!("({} × {}) ÷ {} = {} mL/hr", s(d), s(weight), n2(conc_val), n2(rate))
+                    format!(
+                        "({} × {}) ÷ {} = {} mL/hr",
+                        s(d),
+                        s(weight),
+                        n2(conc_val),
+                        n2(rate)
+                    )
                 } else {
                     format!("{} ÷ {} = {} mL/hr", s(d), n2(conc_val), n2(rate))
                 };
@@ -832,7 +1037,12 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
             }
             Formula::UnitsPerMin => (
                 format!("{} units/hr", n2(d * 60.0)),
-                format!("({} × 60) ÷ {} = {} mL/hr", s(d), num(conc_val, 3), n2(rate)),
+                format!(
+                    "({} × 60) ÷ {} = {} mL/hr",
+                    s(d),
+                    num(conc_val, 3),
+                    n2(rate)
+                ),
             ),
             _ => (String::new(), String::new()),
         };
@@ -852,7 +1062,13 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
 }
 
 /// The doses of a drip table, lowest to highest.
-fn dose_list(drug: &Drug, heparin_weight_mode: bool, min_dose: f64, max_dose: f64, weight: f64) -> Vec<f64> {
+fn dose_list(
+    drug: &Drug,
+    heparin_weight_mode: bool,
+    min_dose: f64,
+    max_dose: f64,
+    weight: f64,
+) -> Vec<f64> {
     let mut doses = Vec::new();
     let is_integer = |x: f64| x.is_finite() && x.fract() == 0.0;
     if heparin_weight_mode {
@@ -860,9 +1076,15 @@ fn dose_list(drug: &Drug, heparin_weight_mode: bool, min_dose: f64, max_dose: f6
         // The step is the smallest round step that keeps the table at 30 rows or fewer.
         let lo = min_dose / weight;
         let hi = max_dose / weight;
-        let steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
+        let steps = [
+            0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0,
+        ];
         let count = |s: f64| (hi / s + 1e-9).floor() - (lo / s - 1e-9).ceil() + 1.0;
-        let step = steps.iter().copied().find(|&s| count(s) <= 30.0).unwrap_or(steps[steps.len() - 1]);
+        let step = steps
+            .iter()
+            .copied()
+            .find(|&s| count(s) <= 30.0)
+            .unwrap_or(steps[steps.len() - 1]);
         let mut k = (lo / step - 1e-9).ceil();
         while k <= (hi / step + 1e-9).floor() {
             doses.push(js::round(k * step * 100.0) / 100.0);
@@ -882,7 +1104,8 @@ fn dose_list(drug: &Drug, heparin_weight_mode: bool, min_dose: f64, max_dose: f6
         }
     } else if max_dose <= 3.0 {
         let presets = [
-            0.01, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0,
+            0.01, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 1.75,
+            2.0, 2.25, 2.5, 2.75, 3.0,
         ];
         for p in presets {
             if p >= min_dose && p <= max_dose {

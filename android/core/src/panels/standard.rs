@@ -10,12 +10,15 @@ use crate::view::{Action, Block, Choice, FieldKind, ResultCard, Step, Tone};
 
 /// `needsPatientWeight(drug)`.
 pub fn needs_weight(drug: &Drug, state: &State) -> bool {
-    drug.weight_based || (drug.formula == Formula::Heparin && state.heparin_mode == HeparinMode::UnitsPerKgPerHr)
+    drug.weight_based
+        || (drug.formula == Formula::Heparin && state.heparin_mode == HeparinMode::UnitsPerKgPerHr)
 }
 
 /// The mixtures of the selected volume: `drug.concentrations[state.selectedVolume] || []`.
 fn selected_mixtures<'a>(drug: &'a Drug, state: &State) -> &'a [Mixture] {
-    drug.volume(&state.selected_volume).map(|v| v.mixtures).unwrap_or(&[])
+    drug.volume(&state.selected_volume)
+        .map(|v| v.mixtures)
+        .unwrap_or(&[])
 }
 
 fn custom_selected(state: &State) -> bool {
@@ -34,10 +37,18 @@ pub fn panel_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
         f.push(("calcWeight", state.weight.clone(), FieldKind::Number));
     }
     if drug.volumes.len() > 1 && state.selected_volume == "custom" {
-        f.push(("presetCustomVol", state.preset_custom_vol.clone(), FieldKind::Number));
+        f.push((
+            "presetCustomVol",
+            state.preset_custom_vol.clone(),
+            FieldKind::Number,
+        ));
     }
     if shows_custom_mix(drug, state) {
-        f.push(("presetCustomAmt", state.preset_custom_amt.clone(), FieldKind::Number));
+        f.push((
+            "presetCustomAmt",
+            state.preset_custom_amt.clone(),
+            FieldKind::Number,
+        ));
     }
     match state.calc_mode {
         CalcMode::DoseToRate => f.push(("calcDose", state.dose.clone(), FieldKind::Number)),
@@ -74,15 +85,27 @@ fn volume_desc(key: &str) -> &'static str {
 /// The website `recalculate` resolves it the same way.
 pub fn resolve_conc(drug: &Drug, state: &State) -> (Option<Conc>, Option<String>) {
     if custom_selected(state) {
-        match calc::resolve_custom_mix(drug, &state.selected_volume, &state.preset_custom_vol, &state.preset_custom_amt) {
+        match calc::resolve_custom_mix(
+            drug,
+            &state.selected_volume,
+            &state.preset_custom_vol,
+            &state.preset_custom_amt,
+        ) {
             CustomMix::Conc(c) => {
-                let summary = format!("Calculated Concentration: {}", c.text.clone().unwrap_or_default());
+                let summary = format!(
+                    "Calculated Concentration: {}",
+                    c.text.clone().unwrap_or_default()
+                );
                 (Some(c), Some(summary))
             }
             CustomMix::Missing(m) => (None, Some(calc::custom_mix_missing_text(&m, "above"))),
         }
     } else {
-        let concs = drug.volume(&state.selected_volume).or(drug.volumes.first()).map(|v| v.mixtures).unwrap_or(&[]);
+        let concs = drug
+            .volume(&state.selected_volume)
+            .or(drug.volumes.first())
+            .map(|v| v.mixtures)
+            .unwrap_or(&[]);
         let idx = match state.selected_conc {
             ConcSelection::Index(i) if i < concs.len() => i,
             _ => 0,
@@ -118,12 +141,23 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
     });
 
     if let Some(bolus) = drug.bolus {
-        b.push(Block::Card { title: "💉 Bolus / Loading Dose".into(), text: bolus.into(), tone: Tone::Warning });
+        b.push(Block::Card {
+            title: "💉 Bolus / Loading Dose".into(),
+            text: bolus.into(),
+            tone: Tone::Warning,
+        });
     }
 
     if needs_weight(drug, state) {
         b.push(Block::title("Patient Weight"));
-        b.push(number_field("calcWeight", &field("calcWeight"), None, Some("kg"), "Enter weight", "Patient weight in kg"));
+        b.push(number_field(
+            "calcWeight",
+            &field("calcWeight"),
+            None,
+            Some("kg"),
+            "Enter weight",
+            "Patient weight in kg",
+        ));
     }
 
     if drug.formula == Formula::Heparin {
@@ -179,7 +213,11 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
             .map(|(i, m)| {
                 let c = Conc::from(m);
                 let mix_info = if truthy(c.drug_units) {
-                    format!("{} IU in {} mL", js::to_locale(val(c.drug_units)), js_str(c.total_vol))
+                    format!(
+                        "{} IU in {} mL",
+                        js::to_locale(val(c.drug_units)),
+                        js_str(c.total_vol)
+                    )
                 } else {
                     format!("{} mL + {} mL IVF", js_str(c.drug_vol), js_str(c.diluent))
                 };
@@ -191,13 +229,21 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
             })
             .collect();
         options.push(Choice {
-            lines: vec!["Custom".into(), "Custom Mix".into(), "Enter Drug Amount".into()],
+            lines: vec![
+                "Custom".into(),
+                "Custom Mix".into(),
+                "Enter Drug Amount".into(),
+            ],
             active: state.selected_conc == ConcSelection::Custom,
             action: Action::new("setConc", "custom"),
         });
         b.push(Block::Choices(options));
         if custom_selected(state) {
-            let unit = if drug.formula == Formula::Heparin { "IU" } else { "mg" };
+            let unit = if drug.formula == Formula::Heparin {
+                "IU"
+            } else {
+                "mg"
+            };
             b.push(Block::title("🧪 Custom Drug Incorporation"));
             b.push(number_field(
                 "presetCustomAmt",
@@ -208,7 +254,10 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
                 &format!("Total drug amount added in {}", unit),
             ));
             if let Some(s) = &summary {
-                b.push(Block::Text { text: s.clone(), tone: Tone::Info });
+                b.push(Block::Text {
+                    text: s.clone(),
+                    tone: Tone::Info,
+                });
             }
         }
     }
@@ -223,16 +272,29 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
                 _ => drug.dose_unit,
             };
             b.push(Block::title("Desired Dose"));
-            b.push(number_field("calcDose", &field("calcDose"), None, Some(dose_unit), "Enter dose", &format!("Desired dose in {}", dose_unit)));
+            b.push(number_field(
+                "calcDose",
+                &field("calcDose"),
+                None,
+                Some(dose_unit),
+                "Enter dose",
+                &format!("Desired dose in {}", dose_unit),
+            ));
             // The website updates the warning and the range marker only when a concentration exists.
             let dose_arg = DoseArg::text(&state.dose);
             if conc.is_some() {
-                if let Some((tone, text)) = calc::dose_warning(drug, mode, dose_arg, js::parse_float(&state.weight)) {
+                if let Some((tone, text)) =
+                    calc::dose_warning(drug, mode, dose_arg, js::parse_float(&state.weight))
+                {
                     b.push(Block::Notice { tone, text });
                 }
             }
             if let Some(r) = drug.dose_range {
-                let percent = if conc.is_some() { calc::dose_range_percent(drug, mode, dose_arg, weight) } else { 0.0 };
+                let percent = if conc.is_some() {
+                    calc::dose_range_percent(drug, mode, dose_arg, weight)
+                } else {
+                    0.0
+                };
                 b.push(Block::RangeBar {
                     percent,
                     min_label: format!("{} {}", js::to_string(r.min), drug.dose_unit),
@@ -242,7 +304,14 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
         }
         CalcMode::RateToDose => {
             b.push(Block::title("Current Flow Rate"));
-            b.push(number_field("calcRate", &field("calcRate"), None, Some("mL/hr"), "Enter rate", "Current flow rate in mL/hr"));
+            b.push(number_field(
+                "calcRate",
+                &field("calcRate"),
+                None,
+                Some("mL/hr"),
+                "Enter rate",
+                "Current flow rate in mL/hr",
+            ));
         }
     }
 
@@ -260,7 +329,10 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
                         unit: "mL/hr".into(),
                         details: vec![
                             ("Macro Drip".into(), format!("{} gtts/min", fmt(gtts))),
-                            ("Concentration".into(), format!("{} {}", fmt(r.conc), r.conc_unit)),
+                            (
+                                "Concentration".into(),
+                                format!("{} {}", fmt(r.conc), r.conc_unit),
+                            ),
                         ],
                         tone: Tone::Neutral,
                     }));
@@ -280,12 +352,17 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
                         unit: r.unit.into(),
                         details: vec![
                             ("Flow Rate".into(), format!("{} mL/hr", fmt(rate))),
-                            ("Concentration".into(), format!("{} {}", fmt(r.conc), r.conc_unit)),
+                            (
+                                "Concentration".into(),
+                                format!("{} {}", fmt(r.conc), r.conc_unit),
+                            ),
                         ],
                         tone: Tone::Neutral,
                     }));
                     b.extend(result_buttons(state));
-                    if let Some((tone, text)) = calc::dose_warning(drug, mode, DoseArg::number(r.dose), weight) {
+                    if let Some((tone, text)) =
+                        calc::dose_warning(drug, mode, DoseArg::number(r.dose), weight)
+                    {
                         b.push(Block::Notice { tone, text });
                     }
                     if state.show_formula_breakdown {
@@ -312,7 +389,10 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
                 rows.push(("Note".into(), n.clone()));
             }
             if c.drug_mg.is_some() {
-                rows.push(("Drug".into(), format!("{} mg ({} mL)", js_str(c.drug_mg), js_str(c.drug_vol))));
+                rows.push((
+                    "Drug".into(),
+                    format!("{} mg ({} mL)", js_str(c.drug_mg), js_str(c.drug_vol)),
+                ));
             }
             if let Some(u) = c.drug_units {
                 rows.push(("Drug".into(), format!("{} IU", js::to_locale(u))));
@@ -324,7 +404,11 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
             rows.push(("Diluent".into(), diluent));
             rows.push(("Total Volume".into(), format!("{} mL", js_str(c.total_vol))));
             rows.push(("Concentration".into(), mixture_conc_text(&c)));
-            b.push(Block::Rows { title: Some(format!("🧪 Mixing Instructions - {}", c.label)), rows, tone: Tone::Neutral });
+            b.push(Block::Rows {
+                title: Some(format!("🧪 Mixing Instructions - {}", c.label)),
+                rows,
+                tone: Tone::Neutral,
+            });
         }
     }
 
@@ -353,12 +437,23 @@ fn result_buttons(state: &State) -> Vec<Block> {
 }
 
 fn step(title: &str, description: String, math: String) -> Step {
-    Step { title: title.into(), description, math }
+    Step {
+        title: title.into(),
+        description,
+        math,
+    }
 }
 
 /// `generateFormulaBreakdownHTML(drug, calcMode, conc, weight, dose, rate, result)`.
 /// `dose` and `rate` are the numbers from `parseFloat`.
-fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose: f64, rate: f64) -> Block {
+fn formula_breakdown(
+    drug: &Drug,
+    state: &State,
+    conc: &Conc,
+    weight: f64,
+    dose: f64,
+    rate: f64,
+) -> Block {
     let dose_to_rate = state.calc_mode == CalcMode::DoseToRate;
     let s = js::to_string;
     let mut steps = Vec::new();
@@ -370,18 +465,34 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
         Formula::WeightPerMin | Formula::WeightPerHour => {
             let is_min = drug.formula == Formula::WeightPerMin;
             let time_factor = if is_min { 60.0 } else { 1.0 };
-            let conc_val = if truthy(conc.mcg_per_ml) { val(conc.mcg_per_ml) } else { val(conc.mg_per_ml) * 1000.0 };
-            let drug_mcg = if truthy(conc.drug_mg) { Some(val(conc.drug_mg) * 1000.0) } else { None };
+            let conc_val = if truthy(conc.mcg_per_ml) {
+                val(conc.mcg_per_ml)
+            } else {
+                val(conc.mg_per_ml) * 1000.0
+            };
+            let drug_mcg = if truthy(conc.drug_mg) {
+                Some(val(conc.drug_mg) * 1000.0)
+            } else {
+                None
+            };
             if dose_to_rate {
                 equation = if is_min {
                     "Rate (mL/hr) = (Dose × Weight × 60) ÷ Concentration (mcg/mL)".into()
                 } else {
                     "Rate (mL/hr) = (Dose × Weight) ÷ Concentration (mcg/mL)".into()
                 };
-                let drug_text = if truthy(conc.drug_mg) { s(val(conc.drug_mg)) } else { "Custom".into() };
+                let drug_text = if truthy(conc.drug_mg) {
+                    s(val(conc.drug_mg))
+                } else {
+                    "Custom".into()
+                };
                 steps.push(step(
                     "Step 1: Concentration Resolution",
-                    note(format!("Solution Mixture: {} mg in {} mL", drug_text, js_str(conc.total_vol))),
+                    note(format!(
+                        "Solution Mixture: {} mg in {} mL",
+                        drug_text,
+                        js_str(conc.total_vol)
+                    )),
                     match drug_mcg {
                         Some(mcg) if truthy(conc.total_vol) => format!(
                             "Conc = {} mcg ÷ {} mL = {} mcg/mL",
@@ -403,24 +514,47 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                         if is_min { ", Time Factor = 60" } else { "" }
                     ),
                     if is_min {
-                        format!("Numerator = {} × {} × 60 = {} mcg/hr", s(dose), s(weight), fmt(num_val))
+                        format!(
+                            "Numerator = {} × {} × 60 = {} mcg/hr",
+                            s(dose),
+                            s(weight),
+                            fmt(num_val)
+                        )
                     } else {
-                        format!("Numerator = {} × {} = {} mcg/hr", s(dose), s(weight), fmt(num_val))
+                        format!(
+                            "Numerator = {} × {} = {} mcg/hr",
+                            s(dose),
+                            s(weight),
+                            fmt(num_val)
+                        )
                     },
                 ));
                 let rate_val = num_val / conc_val;
                 steps.push(step(
                     "Step 3: Solve Flow Rate",
                     "Divide hourly dose by concentration".into(),
-                    format!("{} ÷ {} = {} mL/hr", fmt(num_val), fmt(conc_val), format_number(rate_val, 2)),
+                    format!(
+                        "{} ÷ {} = {} mL/hr",
+                        fmt(num_val),
+                        fmt(conc_val),
+                        format_number(rate_val, 2)
+                    ),
                 ));
                 let gtts = (rate_val * 15.0) / 60.0;
                 steps.push(step(
                     "Step 4: Macro Drip Conversion (15 gtts/mL)",
                     "gtts/min = (mL/hr × 15) ÷ 60".into(),
-                    format!("({} × 15) ÷ 60 = {} gtts/min", format_number(rate_val, 2), format_number(gtts, 2)),
+                    format!(
+                        "({} × 15) ÷ 60 = {} gtts/min",
+                        format_number(rate_val, 2),
+                        format_number(gtts, 2)
+                    ),
                 ));
-                final_value = format!("{} mL/hr ({} gtts/min)", format_number(rate_val, 2), format_number(gtts, 2));
+                final_value = format!(
+                    "{} mL/hr ({} gtts/min)",
+                    format_number(rate_val, 2),
+                    format_number(gtts, 2)
+                );
             } else {
                 equation = if is_min {
                     "Dose (mcg/kg/min) = (Rate × Concentration) ÷ (Weight × 60)".into()
@@ -447,14 +581,24 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                     } else {
                         format!("Denominator = {} kg", s(weight))
                     },
-                    format!("{} ÷ {} = {} {}", fmt(total), s(den), format_number(dose_val, 4), drug.dose_unit),
+                    format!(
+                        "{} ÷ {} = {} {}",
+                        fmt(total),
+                        s(den),
+                        format_number(dose_val, 4),
+                        drug.dose_unit
+                    ),
                 ));
                 final_value = format!("{} {}", format_number(dose_val, 4), drug.dose_unit);
             }
         }
         Formula::DosePerHour | Formula::DosePerMin => {
             let is_min = drug.formula == Formula::DosePerMin;
-            let conc_val = if truthy(conc.mg_per_ml) { val(conc.mg_per_ml) } else { val(conc.mcg_per_ml) / 1000.0 };
+            let conc_val = if truthy(conc.mg_per_ml) {
+                val(conc.mg_per_ml)
+            } else {
+                val(conc.mcg_per_ml) / 1000.0
+            };
             if dose_to_rate {
                 equation = if is_min {
                     "Rate (mL/hr) = (Dose (mg/min) × 60) ÷ Concentration (mg/mL)".into()
@@ -470,7 +614,11 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                 steps.push(step(
                     "Step 2: Calculate Hourly Dose",
                     if is_min {
-                        format!("Dose = {} mg/min × 60 min = {} mg/hr", s(dose), s(mg_per_hr))
+                        format!(
+                            "Dose = {} mg/min × 60 min = {} mg/hr",
+                            s(dose),
+                            s(mg_per_hr)
+                        )
                     } else {
                         format!("Hourly Dose = {} mg/hr", s(dose))
                     },
@@ -480,7 +628,12 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                 steps.push(step(
                     "Step 3: Solve Flow Rate",
                     "Rate = Hourly Dose ÷ Concentration".into(),
-                    format!("{} ÷ {} = {} mL/hr", s(mg_per_hr), format_number(conc_val, 3), format_number(rate_val, 2)),
+                    format!(
+                        "{} ÷ {} = {} mL/hr",
+                        s(mg_per_hr),
+                        format_number(conc_val, 3),
+                        format_number(rate_val, 2)
+                    ),
                 ));
                 final_value = format!("{} mL/hr", format_number(rate_val, 2));
             } else {
@@ -499,7 +652,11 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                 let dose_val = if is_min { total / 60.0 } else { total };
                 steps.push(step(
                     "Step 2: Solve Delivered Dose",
-                    if is_min { format!("({} × {}) ÷ 60", s(rate), c3) } else { format!("{} × {}", s(rate), c3) },
+                    if is_min {
+                        format!("({} × {}) ÷ 60", s(rate), c3)
+                    } else {
+                        format!("{} × {}", s(rate), c3)
+                    },
                     format!("{} {}", format_number(dose_val, 3), drug.dose_unit),
                 ));
                 final_value = format!("{} {}", format_number(dose_val, 3), drug.dose_unit);
@@ -539,7 +696,12 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                 steps.push(step(
                     "Step 3: Solve Flow Rate",
                     "Rate = Hourly Units ÷ Concentration".into(),
-                    format!("{} ÷ {} = {} mL/hr", s(total), fmt(conc_val), format_number(rate_val, 2)),
+                    format!(
+                        "{} ÷ {} = {} mL/hr",
+                        s(total),
+                        fmt(conc_val),
+                        format_number(rate_val, 2)
+                    ),
                 ));
                 final_value = format!("{} mL/hr", format_number(rate_val, 2));
             } else {
@@ -555,20 +717,33 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                     format!("{} mL/hr × {} U/mL", s(rate), fmt(conc_val)),
                     format!("{} Units/hr", s(total)),
                 ));
-                let unit = if weight_based { "Units/kg/hr" } else { "Units/hr" };
+                let unit = if weight_based {
+                    "Units/kg/hr"
+                } else {
+                    "Units/hr"
+                };
                 steps.push(step(
                     "Step 2: Solve Delivered Dose",
-                    if weight_based { format!("{} ÷ {} kg", s(total), s(weight)) } else { "Total Units".into() },
+                    if weight_based {
+                        format!("{} ÷ {} kg", s(total), s(weight))
+                    } else {
+                        "Total Units".into()
+                    },
                     format!("{} {}", fmt(dose_val), unit),
                 ));
                 final_value = format!("{} {}", fmt(dose_val), unit);
             }
         }
         Formula::UnitsPerMin => {
-            let conc_val = if truthy(conc.units_per_ml) { val(conc.units_per_ml) } else { 0.2 };
+            let conc_val = if truthy(conc.units_per_ml) {
+                val(conc.units_per_ml)
+            } else {
+                0.2
+            };
             let c3 = format_number(conc_val, 3);
             if dose_to_rate {
-                equation = "Rate (mL/hr) = (Dose (units/min) × 60) ÷ Concentration (units/mL)".into();
+                equation =
+                    "Rate (mL/hr) = (Dose (units/min) × 60) ÷ Concentration (units/mL)".into();
                 steps.push(step(
                     "Step 1: Concentration Resolution",
                     note("Concentration in units/mL".into()),
@@ -577,18 +752,28 @@ fn formula_breakdown(drug: &Drug, state: &State, conc: &Conc, weight: f64, dose:
                 let units_per_hr = fmt(dose * 60.0);
                 steps.push(step(
                     "Step 2: Calculate Hourly Dose",
-                    format!("Dose = {} units/min × 60 min = {} units/hr", s(dose), units_per_hr),
+                    format!(
+                        "Dose = {} units/min × 60 min = {} units/hr",
+                        s(dose),
+                        units_per_hr
+                    ),
                     format!("{} units/hr", units_per_hr),
                 ));
                 let rate_val = (dose * 60.0) / conc_val;
                 steps.push(step(
                     "Step 3: Solve Flow Rate",
                     "Rate = Hourly Dose ÷ Concentration".into(),
-                    format!("{} ÷ {} = {} mL/hr", units_per_hr, c3, format_number(rate_val, 2)),
+                    format!(
+                        "{} ÷ {} = {} mL/hr",
+                        units_per_hr,
+                        c3,
+                        format_number(rate_val, 2)
+                    ),
                 ));
                 final_value = format!("{} mL/hr", format_number(rate_val, 2));
             } else {
-                equation = "Dose (units/min) = (Rate (mL/hr) × Concentration (units/mL)) ÷ 60".into();
+                equation =
+                    "Dose (units/min) = (Rate (mL/hr) × Concentration (units/mL)) ÷ 60".into();
                 steps.push(step(
                     "Step 1: Concentration Resolution",
                     format!("Concentration = {} units/mL", c3),

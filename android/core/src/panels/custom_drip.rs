@@ -8,7 +8,12 @@ use crate::session::{CalcMode, Session, State};
 use crate::view::{Action, Block, Choice, FieldKind, ResultCard, Tone};
 
 /// The drug amount units: the option value and its text.
-const DRUG_UNITS: [(&str, &str); 4] = [("mg", "mg"), ("mcg", "mcg"), ("g", "grams"), ("units", "units")];
+const DRUG_UNITS: [(&str, &str); 4] = [
+    ("mg", "mg"),
+    ("mcg", "mcg"),
+    ("g", "grams"),
+    ("units", "units"),
+];
 
 /// The dose units: the option value and its text.
 const DOSE_UNITS: [(&str, &str); 10] = [
@@ -44,10 +49,26 @@ fn dose_unit(state: &State) -> &str {
 
 pub fn panel_fields(_drug: &Drug, state: &State) -> Vec<PanelField> {
     let mut f = vec![
-        ("customDrugAmount", state.custom_drug_amount.clone(), FieldKind::Number),
-        ("customDrugUnit", drug_unit(state).to_string(), FieldKind::Select),
-        ("customTotalVol", state.custom_total_vol.clone(), FieldKind::Number),
-        ("customDoseUnit", dose_unit(state).to_string(), FieldKind::Select),
+        (
+            "customDrugAmount",
+            state.custom_drug_amount.clone(),
+            FieldKind::Number,
+        ),
+        (
+            "customDrugUnit",
+            drug_unit(state).to_string(),
+            FieldKind::Select,
+        ),
+        (
+            "customTotalVol",
+            state.custom_total_vol.clone(),
+            FieldKind::Number,
+        ),
+        (
+            "customDoseUnit",
+            dose_unit(state).to_string(),
+            FieldKind::Select,
+        ),
         // The weight input is always on the page; the website only hides its group.
         ("calcWeight", state.weight.clone(), FieldKind::Number),
     ];
@@ -81,12 +102,27 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
     let weight_based = dose_u.contains("/kg/");
 
     let mut b = vec![Block::Choices(vec![
-        Choice { lines: vec!["Dose → Rate".into()], active: forward, action: Action::new("setCalcMode", "doseToRate") },
-        Choice { lines: vec!["Rate → Dose".into()], active: !forward, action: Action::new("setCalcMode", "rateToDose") },
+        Choice {
+            lines: vec!["Dose → Rate".into()],
+            active: forward,
+            action: Action::new("setCalcMode", "doseToRate"),
+        },
+        Choice {
+            lines: vec!["Rate → Dose".into()],
+            active: !forward,
+            action: Action::new("setCalcMode", "rateToDose"),
+        },
     ])];
 
     b.push(Block::title("1. Solution Concentration"));
-    b.push(number_field("customDrugAmount", &field("customDrugAmount"), Some("Drug Amount & Unit"), None, "e.g. 200", "Drug amount"));
+    b.push(number_field(
+        "customDrugAmount",
+        &field("customDrugAmount"),
+        Some("Drug Amount & Unit"),
+        None,
+        "e.g. 200",
+        "Drug amount",
+    ));
     b.push(select_choices("customDrugUnit", &DRUG_UNITS, unit));
     b.push(number_field(
         "customTotalVol",
@@ -99,21 +135,45 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
 
     let result = result(session, unit, dose_u, weight_based);
     if let Some(conc) = &result.conc_text {
-        b.push(Block::Text { text: conc.clone(), tone: Tone::Info });
+        b.push(Block::Text {
+            text: conc.clone(),
+            tone: Tone::Info,
+        });
     }
 
     b.push(Block::title("2. Dose Unit & Patient Weight"));
     b.push(Block::text("Dose Unit"));
     b.push(select_choices("customDoseUnit", &DOSE_UNITS, dose_u));
     if weight_based {
-        b.push(number_field("calcWeight", &field("calcWeight"), Some("Patient Weight"), Some("kg"), "Enter weight", "Patient weight in kg"));
+        b.push(number_field(
+            "calcWeight",
+            &field("calcWeight"),
+            Some("Patient Weight"),
+            Some("kg"),
+            "Enter weight",
+            "Patient weight in kg",
+        ));
     }
 
     b.push(Block::title("3. Computation"));
     if forward {
-        b.push(number_field("calcDose", &field("calcDose"), Some("Desired Dose"), Some(dose_u), "Enter dose", "Desired dose"));
+        b.push(number_field(
+            "calcDose",
+            &field("calcDose"),
+            Some("Desired Dose"),
+            Some(dose_u),
+            "Enter dose",
+            "Desired dose",
+        ));
     } else {
-        b.push(number_field("calcRate", &field("calcRate"), Some("Current Flow Rate"), Some("mL/hr"), "Enter rate", "Current flow rate in mL/hr"));
+        b.push(number_field(
+            "calcRate",
+            &field("calcRate"),
+            Some("Current Flow Rate"),
+            Some("mL/hr"),
+            "Enter rate",
+            "Current flow rate in mL/hr",
+        ));
     }
     b.extend(result.blocks);
     b
@@ -134,16 +194,26 @@ fn result(session: &Session, unit: &str, dose_u: &str, weight_based: bool) -> Ou
     let rate = js::parse_float(&state.rate);
 
     if amount.is_nan() || vol.is_nan() || amount <= 0.0 || vol <= 0.0 {
-        return Outcome { conc_text: None, blocks: Vec::new() };
+        return Outcome {
+            conc_text: None,
+            blocks: Vec::new(),
+        };
     }
 
     let conc = custom_drip_conc_per_ml(amount, unit, vol);
     let conc_text = Some(if unit == "units" {
         format!("Concentration: {} units/mL", fmt(conc))
     } else {
-        format!("Concentration: {} mcg/mL ({} mg/mL)", fmt(conc), format_number(conc / 1000.0, 3))
+        format!(
+            "Concentration: {} mcg/mL ({} mg/mL)",
+            fmt(conc),
+            format_number(conc / 1000.0, 3)
+        )
     });
-    let none = |conc_text| Outcome { conc_text, blocks: Vec::new() };
+    let none = |conc_text| Outcome {
+        conc_text,
+        blocks: Vec::new(),
+    };
 
     if !custom_drip_units_match(unit, dose_u) {
         let need = if unit == "units" {
@@ -155,7 +225,10 @@ fn result(session: &Session, unit: &str, dose_u: &str, weight_based: bool) -> Ou
             conc_text,
             blocks: vec![Block::notice(
                 Tone::Danger,
-                format!("The drug amount ({}) and the dose unit ({}) do not match. Select {}.", unit, dose_u, need),
+                format!(
+                    "The drug amount ({}) and the dose unit ({}) do not match. Select {}.",
+                    unit, dose_u, need
+                ),
             )],
         };
     }
@@ -175,7 +248,10 @@ fn result(session: &Session, unit: &str, dose_u: &str, weight_based: bool) -> Ou
             details: vec![
                 ("Macro (15gtt)".into(), format!("{} gtts/min", fmt(gtts15))),
                 ("Macro (20gtt)".into(), format!("{} gtts/min", fmt(gtts20))),
-                ("Micro (60gtt)".into(), format!("{} ugtts/min", fmt(calc_rate))),
+                (
+                    "Micro (60gtt)".into(),
+                    format!("{} ugtts/min", fmt(calc_rate)),
+                ),
             ],
             tone: Tone::Neutral,
         }
@@ -190,12 +266,22 @@ fn result(session: &Session, unit: &str, dose_u: &str, weight_based: bool) -> Ou
             unit: dose_u.to_string(),
             details: vec![
                 ("Flow Rate".into(), format!("{} mL/hr", fmt(rate))),
-                ("Concentration".into(), format!("{} {}/mL", fmt(conc), if unit == "units" { "U" } else { "mcg" })),
+                (
+                    "Concentration".into(),
+                    format!(
+                        "{} {}/mL",
+                        fmt(conc),
+                        if unit == "units" { "U" } else { "mcg" }
+                    ),
+                ),
             ],
             tone: Tone::Neutral,
         }
     };
-    Outcome { conc_text, blocks: vec![Block::Result(card)] }
+    Outcome {
+        conc_text,
+        blocks: vec![Block::Result(card)],
+    }
 }
 
 pub fn act(_session: &mut Session, _name: &str, _arg: &str) -> bool {
@@ -206,6 +292,8 @@ pub fn act(_session: &mut Session, _name: &str, _arg: &str) -> bool {
 mod tests {
     #[test]
     fn page_actions_match_the_website() {
-        crate::panels::fentanyl::tests::check_actions(include_str!("../../tests/fixtures/custom_drip.jsonl"));
+        crate::panels::fentanyl::tests::check_actions(include_str!(
+            "../../tests/fixtures/custom_drip.jsonl"
+        ));
     }
 }

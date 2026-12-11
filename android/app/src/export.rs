@@ -9,15 +9,26 @@ pub const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.sprea
 
 /// The file name for a table, for example "ICU-Drip-dopamine-dosing-table.xlsx".
 pub fn file_name(table: &DosingTable) -> String {
-    let key: String = table.drug.key.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let key: String = table
+        .drug
+        .key
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
     format!("ICU-Drip-{key}-dosing-table.xlsx")
 }
 
 /// A cell that is a plain number is written as a number, so a spreadsheet can compute with it.
 fn as_number(cell: &str) -> Option<f64> {
     let t = cell.trim();
-    let plain = !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-');
-    if plain { t.parse::<f64>().ok().filter(|n| n.is_finite()) } else { None }
+    let plain = !t.is_empty()
+        && t.chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '-');
+    if plain {
+        t.parse::<f64>().ok().filter(|n| n.is_finite())
+    } else {
+        None
+    }
 }
 
 /// Writes the workbook into `dir` and returns its path. None when the table has no rows.
@@ -31,9 +42,16 @@ pub fn write_xlsx(table: &DosingTable, dir: &Path) -> Result<Option<PathBuf>, Xl
     sheet.set_name("Dosing Table")?;
     let title = Format::new().set_bold().set_font_size(14);
     let bold = Format::new().set_bold();
-    let header = Format::new().set_bold().set_background_color("DBEAFE").set_text_wrap();
+    let header = Format::new()
+        .set_bold()
+        .set_background_color("DBEAFE")
+        .set_text_wrap();
     // The header row is the first row after the empty row.
-    let header_row = rows.iter().position(|r| r.is_empty()).map(|i| i + 1).unwrap_or(usize::MAX);
+    let header_row = rows
+        .iter()
+        .position(|r| r.is_empty())
+        .map(|i| i + 1)
+        .unwrap_or(usize::MAX);
     for (r, row) in rows.iter().enumerate() {
         for (c, cell) in row.iter().enumerate() {
             let (r16, c16) = (r as u32, c as u16);
@@ -75,7 +93,10 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         // An .xlsx file is a zip archive.
         assert_eq!(&bytes[..2], b"PK");
-        assert_eq!(path.file_name().unwrap(), "ICU-Drip-dopamine-dosing-table.xlsx");
+        assert_eq!(
+            path.file_name().unwrap(),
+            "ICU-Drip-dopamine-dosing-table.xlsx"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -45,7 +45,11 @@ pub fn card_lines(drug: &Drug) -> Vec<String> {
         lines.push("\u{2696}\u{FE0F} Weight-based".to_string());
     }
     if let Some(r) = &drug.dose_range {
-        lines.push(format!("\u{1F4CA} {}-{}", js::to_string(r.min), js::to_string(r.max)));
+        lines.push(format!(
+            "\u{1F4CA} {}-{}",
+            js::to_string(r.min),
+            js::to_string(r.max)
+        ));
     }
     lines
 }
@@ -53,7 +57,10 @@ pub fn card_lines(drug: &Drug) -> Vec<String> {
 impl Catalog {
     /// All drugs and no search text, as the website starts.
     pub fn new() -> Catalog {
-        Catalog { selected_category: "all".to_string(), search_query: String::new() }
+        Catalog {
+            selected_category: "all".to_string(),
+            search_query: String::new(),
+        }
     }
 
     /// The key of the selected category.
@@ -91,7 +98,11 @@ impl Catalog {
     pub fn visible(&self) -> Vec<&'static Drug> {
         let q = js_trim(&self.search_query.to_lowercase()).to_string();
         // `state.selectedCategory || 'all'`
-        let cat = if self.selected_category.is_empty() { "all" } else { self.selected_category.as_str() };
+        let cat = if self.selected_category.is_empty() {
+            "all"
+        } else {
+            self.selected_category.as_str()
+        };
         data::DRUGS
             .iter()
             .filter(|d| cat == "all" || d.category == cat)
@@ -122,7 +133,11 @@ impl Catalog {
             blocks.push(Block::Choices(
                 visible
                     .into_iter()
-                    .map(|d| Choice { lines: card_lines(d), active: false, action: Action::new("openCalculator", d.key) })
+                    .map(|d| Choice {
+                        lines: card_lines(d),
+                        active: false,
+                        action: Action::new("openCalculator", d.key),
+                    })
                     .collect(),
             ));
         }

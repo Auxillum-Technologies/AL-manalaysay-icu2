@@ -52,7 +52,10 @@ mod android {
 
     /// files/exports inside the app's private storage. res/xml/file_paths.xml shares it.
     pub fn export_dir() -> PathBuf {
-        let base = APP.get().and_then(|a| a.internal_data_path()).unwrap_or_else(std::env::temp_dir);
+        let base = APP
+            .get()
+            .and_then(|a| a.internal_data_path())
+            .unwrap_or_else(std::env::temp_dir);
         base.join("exports")
     }
 
@@ -61,7 +64,8 @@ mod android {
         let app = APP.get().ok_or("the app is not ready")?;
         // SAFETY: android-activity gives valid pointers to the VM and to the activity for the
         // life of the app.
-        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.map_err(|e| e.to_string())?;
+        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }
+            .map_err(|e| e.to_string())?;
         let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
         let activity = unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
         // The UI thread stays attached to the VM, so local references live until the app ends.
@@ -74,31 +78,73 @@ mod android {
         result.map_err(|e| e.to_string())
     }
 
-    fn share(env: &mut JNIEnv, activity: &JObject, path: &Path, mime: &str, title: &str) -> jni::errors::Result<()> {
+    fn share(
+        env: &mut JNIEnv,
+        activity: &JObject,
+        path: &Path,
+        mime: &str,
+        title: &str,
+    ) -> jni::errors::Result<()> {
         // A native thread finds only system classes with FindClass: load the AndroidX class
         // through the activity's class loader.
-        let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let loader = env
+            .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
+            .l()?;
         let class_name = env.new_string("androidx.core.content.FileProvider")?;
         let provider = env
-            .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&class_name)])?
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&class_name)],
+            )?
             .l()?;
         let jpath = env.new_string(path.to_string_lossy())?;
-        let file = env.new_object("java/io/File", "(Ljava/lang/String;)V", &[JValue::Object(&jpath)])?;
+        let file = env.new_object(
+            "java/io/File",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&jpath)],
+        )?;
         let authority = env.new_string(AUTHORITY)?;
         let uri = env
             .call_static_method(
                 jni::objects::JClass::from(provider),
                 "getUriForFile",
                 "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
-                &[JValue::Object(activity), JValue::Object(&authority), JValue::Object(&file)],
+                &[
+                    JValue::Object(activity),
+                    JValue::Object(&authority),
+                    JValue::Object(&file),
+                ],
             )?
             .l()?;
 
-        let action = env.get_static_field("android/content/Intent", "ACTION_SEND", "Ljava/lang/String;")?.l()?;
-        let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+        let action = env
+            .get_static_field(
+                "android/content/Intent",
+                "ACTION_SEND",
+                "Ljava/lang/String;",
+            )?
+            .l()?;
+        let intent = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
         let jmime = env.new_string(mime)?;
-        env.call_method(&intent, "setType", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&jmime)])?;
-        let extra = env.get_static_field("android/content/Intent", "EXTRA_STREAM", "Ljava/lang/String;")?.l()?;
+        env.call_method(
+            &intent,
+            "setType",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&jmime)],
+        )?;
+        let extra = env
+            .get_static_field(
+                "android/content/Intent",
+                "EXTRA_STREAM",
+                "Ljava/lang/String;",
+            )?
+            .l()?;
         env.call_method(
             &intent,
             "putExtra",
@@ -114,9 +160,19 @@ mod android {
                 &[JValue::Object(&label), JValue::Object(&uri)],
             )?
             .l()?;
-        env.call_method(&intent, "setClipData", "(Landroid/content/ClipData;)V", &[JValue::Object(&clip)])?;
+        env.call_method(
+            &intent,
+            "setClipData",
+            "(Landroid/content/ClipData;)V",
+            &[JValue::Object(&clip)],
+        )?;
         // Intent.FLAG_GRANT_READ_URI_PERMISSION
-        env.call_method(&intent, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(1)])?;
+        env.call_method(
+            &intent,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(1)],
+        )?;
         let chooser = env
             .call_static_method(
                 "android/content/Intent",
@@ -125,7 +181,12 @@ mod android {
                 &[JValue::Object(&intent), JValue::Object(&label)],
             )?
             .l()?;
-        env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&chooser)])?;
+        env.call_method(
+            activity,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&chooser)],
+        )?;
         Ok(())
     }
 }

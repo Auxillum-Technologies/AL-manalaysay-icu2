@@ -101,7 +101,10 @@ fn choice_rows(choices: &[Choice]) -> Vec<UiChoiceRow> {
 }
 
 fn empty(kind: &str) -> UiBlock {
-    UiBlock { kind: kind.into(), ..Default::default() }
+    UiBlock {
+        kind: kind.into(),
+        ..Default::default()
+    }
 }
 
 /// One `UiBlock` for each core block. `typed` holds the text that the user typed per field.
@@ -117,9 +120,19 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
             }
         }
         let mut u = match b {
-            Block::Title(t) => UiBlock { title: ss(t), ..empty("title") },
-            Block::Text { text, tone: t } => UiBlock { text: ss(text), tone: tone(*t), ..empty("text") },
-            Block::Choices(c) => UiBlock { choice_rows: model(choice_rows(c)), ..empty("choices") },
+            Block::Title(t) => UiBlock {
+                title: ss(t),
+                ..empty("title")
+            },
+            Block::Text { text, tone: t } => UiBlock {
+                text: ss(text),
+                tone: tone(*t),
+                ..empty("text")
+            },
+            Block::Choices(c) => UiBlock {
+                choice_rows: model(choice_rows(c)),
+                ..empty("choices")
+            },
             Block::Field(f) => match f.kind {
                 FieldKind::DateTime => {
                     let text = match ivtime::parse_start(&f.value) {
@@ -145,21 +158,37 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
                     ..empty("field")
                 },
             },
-            Block::Button { label, action, primary } => UiBlock {
+            Block::Button {
+                label,
+                action,
+                primary,
+            } => UiBlock {
                 title: ss(label),
                 action: action.name.as_str().into(),
                 arg: action.arg.as_str().into(),
                 primary: *primary,
                 ..empty("button")
             },
-            Block::Notice { tone: t, text } => UiBlock { text: ss(text), tone: tone(*t), ..empty("notice") },
-            Block::Card { title, text, tone: t } => UiBlock {
+            Block::Notice { tone: t, text } => UiBlock {
+                text: ss(text),
+                tone: tone(*t),
+                ..empty("notice")
+            },
+            Block::Card {
+                title,
+                text,
+                tone: t,
+            } => UiBlock {
                 title: ss(title),
                 text: ss(&text.lines().map(display).collect::<Vec<_>>().join("\n")),
                 tone: tone(*t),
                 ..empty("card")
             },
-            Block::RangeBar { percent, min_label, max_label } => UiBlock {
+            Block::RangeBar {
+                percent,
+                min_label,
+                max_label,
+            } => UiBlock {
                 percent: *percent as f32,
                 min_label: ss(min_label),
                 max_label: ss(max_label),
@@ -170,29 +199,62 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
                 value: ss(&r.value),
                 unit: ss(&r.unit),
                 tone: tone(r.tone),
-                pairs: model(r.details.iter().map(|(l, v)| UiPair { label: ss(l), value: ss(v) }).collect()),
+                pairs: model(
+                    r.details
+                        .iter()
+                        .map(|(l, v)| UiPair {
+                            label: ss(l),
+                            value: ss(v),
+                        })
+                        .collect(),
+                ),
                 ..empty("result")
             },
-            Block::Rows { title, rows, tone: t } => UiBlock {
+            Block::Rows {
+                title,
+                rows,
+                tone: t,
+            } => UiBlock {
                 title: ss(title.as_deref().unwrap_or("")),
                 tone: tone(*t),
-                pairs: model(rows.iter().map(|(l, v)| UiPair { label: ss(l), value: ss(v) }).collect()),
+                pairs: model(
+                    rows.iter()
+                        .map(|(l, v)| UiPair {
+                            label: ss(l),
+                            value: ss(v),
+                        })
+                        .collect(),
+                ),
                 ..empty("rows")
             },
-            Block::Formula { title, equation, steps, final_label, final_value } => UiBlock {
+            Block::Formula {
+                title,
+                equation,
+                steps,
+                final_label,
+                final_value,
+            } => UiBlock {
                 title: ss(title),
                 text: ss(equation),
                 steps: model(
                     steps
                         .iter()
-                        .map(|s| UiStep { title: ss(&s.title), description: ss(&s.description), math: ss(&s.math) })
+                        .map(|s| UiStep {
+                            title: ss(&s.title),
+                            description: ss(&s.description),
+                            math: ss(&s.math),
+                        })
                         .collect(),
                 ),
                 label: ss(final_label),
                 value: ss(final_value),
                 ..empty("formula")
             },
-            Block::Table { title, headers, rows } => UiBlock {
+            Block::Table {
+                title,
+                headers,
+                rows,
+            } => UiBlock {
                 title: ss(title.as_deref().unwrap_or("")),
                 // No header row when every header is empty (the pupil scale).
                 headers: model(if headers.iter().all(|h| h.trim().is_empty()) {
@@ -200,7 +262,13 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
                 } else {
                     headers.iter().map(|h| ss(h)).collect()
                 }),
-                cells: model(rows.iter().map(|r| UiCells { cells: model(r.iter().map(|c| ss(c)).collect()) }).collect()),
+                cells: model(
+                    rows.iter()
+                        .map(|r| UiCells {
+                            cells: model(r.iter().map(|c| ss(c)).collect()),
+                        })
+                        .collect(),
+                ),
                 column_width: 110.0,
                 ..empty("table")
             },
@@ -209,7 +277,11 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
         let base = format!(
             "{}:{}",
             u.kind,
-            if !u.id.is_empty() { u.id.to_string() } else { u.title.to_string() }
+            if !u.id.is_empty() {
+                u.id.to_string()
+            } else {
+                u.title.to_string()
+            }
         );
         let n = seen.entry(base.clone()).or_insert(0);
         u.key = format!("{base}#{n}").into();
@@ -230,7 +302,11 @@ pub fn reconcile(target: &VecModel<UiBlock>, new: Vec<UiBlock>) {
     let mut lcs = vec![vec![0u16; m + 1]; n + 1];
     for i in (0..n).rev() {
         for j in (0..m).rev() {
-            lcs[i][j] = if old[i] == keys[j] { lcs[i + 1][j + 1] + 1 } else { lcs[i + 1][j].max(lcs[i][j + 1]) };
+            lcs[i][j] = if old[i] == keys[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
         }
     }
     let (mut i, mut j, mut row) = (0, 0, 0);
@@ -258,17 +334,28 @@ mod tests {
     use super::*;
 
     fn b(key: &str, text: &str) -> UiBlock {
-        UiBlock { key: key.into(), text: text.into(), ..Default::default() }
+        UiBlock {
+            key: key.into(),
+            text: text.into(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn reconcile_keeps_rows_and_matches_the_new_list() {
         let m = VecModel::from(vec![b("a", "1"), b("field", "x"), b("c", "3")]);
-        reconcile(&m, vec![b("field", "x"), b("warn", "!"), b("c", "4"), b("d", "5")]);
-        let got: Vec<(String, String)> = m.iter().map(|r| (r.key.to_string(), r.text.to_string())).collect();
+        reconcile(
+            &m,
+            vec![b("field", "x"), b("warn", "!"), b("c", "4"), b("d", "5")],
+        );
+        let got: Vec<(String, String)> = m
+            .iter()
+            .map(|r| (r.key.to_string(), r.text.to_string()))
+            .collect();
         assert_eq!(
             got,
-            [("field", "x"), ("warn", "!"), ("c", "4"), ("d", "5")].map(|(a, b)| (a.to_string(), b.to_string()))
+            [("field", "x"), ("warn", "!"), ("c", "4"), ("d", "5")]
+                .map(|(a, b)| (a.to_string(), b.to_string()))
         );
     }
 
@@ -286,7 +373,10 @@ mod tests {
 
     #[test]
     fn display_removes_icons_and_keeps_text() {
-        assert_eq!(display("📊 View Full Bedside Dosing Table"), "View Full Bedside Dosing Table");
+        assert_eq!(
+            display("📊 View Full Bedside Dosing Table"),
+            "View Full Bedside Dosing Table"
+        );
         assert_eq!(display("⚠️ Exceeds typical max"), "Exceeds typical max");
         assert_eq!(display("K⁺ Deficit"), "K⁺ Deficit");
     }
@@ -294,25 +384,46 @@ mod tests {
     #[test]
     fn quick_reference_tables_drop_empty_headers_and_header_only_tables() {
         let page = icudrip_core::quickref::QuickRef::new().page();
-        let tables: Vec<UiBlock> =
-            blocks(&page, &HashMap::new()).into_iter().filter(|u| u.kind == "table").collect();
+        let tables: Vec<UiBlock> = blocks(&page, &HashMap::new())
+            .into_iter()
+            .filter(|u| u.kind == "table")
+            .collect();
         // Every table on screen has rows.
         assert!(tables.iter().all(|t| t.cells.row_count() > 0));
         // The formula list header (Formula, Core Equation, Launch) is not on screen.
-        assert!(!tables.iter().any(|t| t.headers.iter().any(|h| h == "Core Equation")));
+        assert!(!tables
+            .iter()
+            .any(|t| t.headers.iter().any(|h| h == "Core Equation")));
         // The pupil scale has no header row; the Swan-Ganz table keeps its header.
-        let pupil = tables.iter().find(|t| t.cells.iter().any(|r| r.cells.iter().any(|c| c == "8"))).unwrap();
+        let pupil = tables
+            .iter()
+            .find(|t| t.cells.iter().any(|r| r.cells.iter().any(|c| c == "8")))
+            .unwrap();
         assert_eq!(pupil.headers.row_count(), 0);
-        assert!(tables.iter().any(|t| t.headers.iter().any(|h| h == "Chamber")));
+        assert!(tables
+            .iter()
+            .any(|t| t.headers.iter().any(|h| h == "Chamber")));
     }
 
     /// Every text of a converted block, nested rows included.
     fn texts(u: &UiBlock) -> Vec<String> {
-        let mut v: Vec<String> = [&u.title, &u.text, &u.label, &u.suffix, &u.placeholder, &u.value, &u.a11y]
-            .iter()
-            .map(|x| x.to_string())
-            .collect();
-        v.extend([u.min_label.to_string(), u.max_label.to_string(), u.unit.to_string()]);
+        let mut v: Vec<String> = [
+            &u.title,
+            &u.text,
+            &u.label,
+            &u.suffix,
+            &u.placeholder,
+            &u.value,
+            &u.a11y,
+        ]
+        .iter()
+        .map(|x| x.to_string())
+        .collect();
+        v.extend([
+            u.min_label.to_string(),
+            u.max_label.to_string(),
+            u.unit.to_string(),
+        ]);
         for row in u.choice_rows.iter() {
             for c in row.items.iter() {
                 v.extend(c.lines.iter().map(|l| l.to_string()));
@@ -322,7 +433,11 @@ mod tests {
             v.extend([p.label.to_string(), p.value.to_string()]);
         }
         for st in u.steps.iter() {
-            v.extend([st.title.to_string(), st.description.to_string(), st.math.to_string()]);
+            v.extend([
+                st.title.to_string(),
+                st.description.to_string(),
+                st.math.to_string(),
+            ]);
         }
         v.extend(u.headers.iter().map(|h| h.to_string()));
         for r in u.cells.iter() {
@@ -341,7 +456,11 @@ mod tests {
         use icudrip_core::session::Session;
         let mut shown: Vec<String> = Vec::new();
         for d in DRUGS {
-            shown.extend(icudrip_core::catalog::card_lines(d).iter().map(|l| display(l)));
+            shown.extend(
+                icudrip_core::catalog::card_lines(d)
+                    .iter()
+                    .map(|l| display(l)),
+            );
             for mode in ["doseToRate", "rateToDose"] {
                 let mut s = Session::new();
                 assert!(s.open(d.key));
@@ -362,14 +481,24 @@ mod tests {
         }
         shown.push(display(icudrip_core::table::TITLE));
         shown.push(display(icudrip_core::table::HEADING));
-        for u in blocks(&icudrip_core::quickref::QuickRef::new().page(), &HashMap::new()) {
+        for u in blocks(
+            &icudrip_core::quickref::QuickRef::new().page(),
+            &HashMap::new(),
+        ) {
             shown.extend(texts(&u));
         }
         let bad: Vec<&String> = shown.iter().filter(|t| t.contains(NO_GLYPH)).collect();
-        assert!(bad.is_empty(), "text with no Roboto glyph: {:?}", &bad[..bad.len().min(5)]);
+        assert!(
+            bad.is_empty(),
+            "text with no Roboto glyph: {:?}",
+            &bad[..bad.len().min(5)]
+        );
         // An arrow keeps its meaning. The Amiodarone note (website text) is a sequence of steps.
         assert_eq!(display("Dose \u{2192} Rate"), "Dose -> Rate");
-        assert_eq!(display("Fentanyl Citrate (mL \u{2194} mcg)"), "Fentanyl Citrate (mL <-> mcg)");
+        assert_eq!(
+            display("Fentanyl Citrate (mL \u{2194} mcg)"),
+            "Fentanyl Citrate (mL <-> mcg)"
+        );
         assert_eq!(
             display("Standard protocol: 150 mg bolus \u{2192} 1 mg/min \u{d7} 6 hrs \u{2192} 0.5 mg/min \u{d7} 18 hrs."),
             "Standard protocol: 150 mg bolus -> 1 mg/min \u{d7} 6 hrs -> 0.5 mg/min \u{d7} 18 hrs."

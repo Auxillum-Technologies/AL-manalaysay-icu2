@@ -12,7 +12,10 @@ pub struct Editor {
 impl Editor {
     /// Starts from the field value, or from the current local time when the field is empty.
     pub fn open(field: &str, value: &str, now: DateTime) -> Editor {
-        Editor { field: field.to_string(), t: ivtime::parse_start(value).unwrap_or(now) }
+        Editor {
+            field: field.to_string(),
+            t: ivtime::parse_start(value).unwrap_or(now),
+        }
     }
 
     pub fn set_now(&mut self, now: DateTime) {
@@ -39,7 +42,10 @@ impl Editor {
 
     pub fn value(&self) -> String {
         let t = &self.t;
-        format!("{:04}-{:02}-{:02}T{:02}:{:02}", t.year, t.month, t.day, t.hour, t.minute)
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}",
+            t.year, t.month, t.day, t.hour, t.minute
+        )
     }
 
     pub fn ui(&self) -> UiDateTime {
@@ -60,7 +66,11 @@ mod tests {
     use super::*;
 
     fn at(v: &str) -> Editor {
-        Editor::open("ivStart", v, ivtime::parse_start("2026-01-01T00:00").unwrap())
+        Editor::open(
+            "ivStart",
+            v,
+            ivtime::parse_start("2026-01-01T00:00").unwrap(),
+        )
     }
 
     #[test]
@@ -83,6 +93,9 @@ mod tests {
     #[test]
     fn empty_value_starts_at_now() {
         assert_eq!(at("").value(), "2026-01-01T00:00");
-        assert_eq!(at("2026-10-12T10:17").ui().text.as_str(), "Mon 12 Oct 2026, 10:17 AM");
+        assert_eq!(
+            at("2026-10-12T10:17").ui().text.as_str(),
+            "Mon 12 Oct 2026, 10:17 AM"
+        );
     }
 }

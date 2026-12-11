@@ -6,7 +6,9 @@
 use crate::js;
 
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 /// The largest time that a JavaScript Date can hold: 8.64e15 ms from 1970.
 const MAX_JS_MINUTES: i64 = 8_640_000_000_000_000 / 60_000;
@@ -62,13 +64,21 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 impl DateTime {
     fn minutes(&self) -> i64 {
-        days_from_civil(self.year, self.month, self.day) * 1440 + self.hour as i64 * 60 + self.minute as i64
+        days_from_civil(self.year, self.month, self.day) * 1440
+            + self.hour as i64 * 60
+            + self.minute as i64
     }
 
     fn from_minutes(t: i64) -> DateTime {
         let (year, month, day) = civil_from_days(t.div_euclid(1440));
         let m = t.rem_euclid(1440);
-        DateTime { year, month, day, hour: (m / 60) as u32, minute: (m % 60) as u32 }
+        DateTime {
+            year,
+            month,
+            day,
+            hour: (m / 60) as u32,
+            minute: (m % 60) as u32,
+        }
     }
 
     /// The day of the week: 0 is Sunday. 1970-01-01 was a Thursday.
@@ -78,7 +88,10 @@ impl DateTime {
 
     /// The input text "YYYY-MM-DDTHH:MM".
     pub fn to_input(&self) -> String {
-        format!("{:04}-{:02}-{:02}T{:02}:{:02}", self.year, self.month, self.day, self.hour, self.minute)
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}",
+            self.year, self.month, self.day, self.hour, self.minute
+        )
     }
 }
 
@@ -99,10 +112,22 @@ pub fn parse_start(value: &str) -> Option<DateTime> {
     let (year, month, day) = (digits(0..4)?, digits(5..7)? as u32, digits(8..10)? as u32);
     let (hour, minute) = (digits(11..13)? as u32, digits(14..16)? as u32);
     // new Date(year, ...) reads a year below 100 as 1900 + year, so the website rejects it.
-    if year < 100 || !(1..=12).contains(&month) || day < 1 || day > days_in_month(year, month) || hour > 23 || minute > 59 {
+    if year < 100
+        || !(1..=12).contains(&month)
+        || day < 1
+        || day > days_in_month(year, month)
+        || hour > 23
+        || minute > 59
+    {
         return None;
     }
-    Some(DateTime { year, month, day, hour, minute })
+    Some(DateTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+    })
 }
 
 /// `computeIvEndTime(startValue, runHours)`: None when an input is not valid.
@@ -124,15 +149,40 @@ pub fn compute_end(start: &str, run_hours: f64) -> Option<DateTime> {
 /// `formatIvEndTime(date)`: for example "Mon 13 Oct, 2:30 PM".
 /// The start time as the app shows it, for example "Mon 12 Oct 2026, 10:17 AM".
 pub fn format_start(t: &DateTime) -> String {
-    let h12 = if t.hour.is_multiple_of(12) { 12 } else { t.hour % 12 };
+    let h12 = if t.hour.is_multiple_of(12) {
+        12
+    } else {
+        t.hour % 12
+    };
     let period = if t.hour >= 12 { "PM" } else { "AM" };
-    format!("{} {} {} {}, {}:{:02} {}", DAYS[t.weekday()], t.day, MONTHS[(t.month - 1) as usize], t.year, h12, t.minute, period)
+    format!(
+        "{} {} {} {}, {}:{:02} {}",
+        DAYS[t.weekday()],
+        t.day,
+        MONTHS[(t.month - 1) as usize],
+        t.year,
+        h12,
+        t.minute,
+        period
+    )
 }
 
 pub fn format_end(t: &DateTime) -> String {
-    let h12 = if t.hour.is_multiple_of(12) { 12 } else { t.hour % 12 };
+    let h12 = if t.hour.is_multiple_of(12) {
+        12
+    } else {
+        t.hour % 12
+    };
     let period = if t.hour >= 12 { "PM" } else { "AM" };
-    format!("{} {} {}, {}:{:02} {}", DAYS[t.weekday()], t.day, MONTHS[(t.month - 1) as usize], h12, t.minute, period)
+    format!(
+        "{} {} {}, {}:{:02} {}",
+        DAYS[t.weekday()],
+        t.day,
+        MONTHS[(t.month - 1) as usize],
+        h12,
+        t.minute,
+        period
+    )
 }
 
 /// The end time text, or None when the start time or the run time is not valid.
@@ -147,10 +197,22 @@ mod tests {
     // Expected values from the website iv-end-time.js, run in node with TZ=Asia/Manila.
     #[test]
     fn end_time_examples() {
-        assert_eq!(end_text("2026-10-12T10:17", 4.0).as_deref(), Some("Mon 12 Oct, 2:17 PM"));
-        assert_eq!(end_text("2026-10-12T22:00", 3.5).as_deref(), Some("Tue 13 Oct, 1:30 AM"));
-        assert_eq!(end_text("2024-02-28T23:30", 1.0).as_deref(), Some("Thu 29 Feb, 12:30 AM"));
-        assert_eq!(end_text("2026-12-31T23:59", 0.02).as_deref(), Some("Fri 1 Jan, 12:00 AM"));
+        assert_eq!(
+            end_text("2026-10-12T10:17", 4.0).as_deref(),
+            Some("Mon 12 Oct, 2:17 PM")
+        );
+        assert_eq!(
+            end_text("2026-10-12T22:00", 3.5).as_deref(),
+            Some("Tue 13 Oct, 1:30 AM")
+        );
+        assert_eq!(
+            end_text("2024-02-28T23:30", 1.0).as_deref(),
+            Some("Thu 29 Feb, 12:30 AM")
+        );
+        assert_eq!(
+            end_text("2026-12-31T23:59", 0.02).as_deref(),
+            Some("Fri 1 Jan, 12:00 AM")
+        );
     }
 
     #[test]

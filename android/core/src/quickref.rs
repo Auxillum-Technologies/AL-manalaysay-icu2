@@ -9,8 +9,19 @@ use crate::panels::number_field;
 use crate::view::{Action, Block, Choice, Tone};
 
 /// The ids of the inputs, as on the website.
-pub const FIELD_IDS: [&str; 11] =
-    ["convKg", "convLb", "convC", "convF", "convMgdl", "convMmol", "convMmhg", "convCmh2o", "mapSys", "mapDia", "pediaAge"];
+pub const FIELD_IDS: [&str; 11] = [
+    "convKg",
+    "convLb",
+    "convC",
+    "convF",
+    "convMgdl",
+    "convMmol",
+    "convMmhg",
+    "convCmh2o",
+    "mapSys",
+    "mapDia",
+    "pediaAge",
+];
 
 /// The text of a result before the inputs give a number (the website shows an em dash, U+2014, then " mmHg").
 const NO_RESULT: &str = "- mmHg";
@@ -51,27 +62,61 @@ fn mmhg(n: f64) -> String {
 
 /// The six basic formulas of the first table: name, equation, and calculator key.
 const FORMULAS: [(&str, &str, &str); 6] = [
-    ("1. Tablet Calculation", "Prescribed \u{00F7} Available", "tabletCalc"),
-    ("2. Liquid Calculation", "(Prescribed \u{00F7} Available) \u{00D7} Vol", "liquidCalc"),
-    ("3. Injection Calculation", "(Prescribed \u{00F7} Available) \u{00D7} Diluent Vol", "injectionCalc"),
-    ("4. IV Flow Rate", "Total Volume (mL) \u{00F7} Time (hours)", "ivFlowRate"),
-    ("5. Drops Per Minute", "(Volume \u{00D7} Drop Factor) \u{00F7} Time (min)", "dropRate"),
-    ("6. Weight-Based Dosing", "Dose/kg \u{00D7} Patient Weight (kg)", "weightDoseBasic"),
+    (
+        "1. Tablet Calculation",
+        "Prescribed \u{00F7} Available",
+        "tabletCalc",
+    ),
+    (
+        "2. Liquid Calculation",
+        "(Prescribed \u{00F7} Available) \u{00D7} Vol",
+        "liquidCalc",
+    ),
+    (
+        "3. Injection Calculation",
+        "(Prescribed \u{00F7} Available) \u{00D7} Diluent Vol",
+        "injectionCalc",
+    ),
+    (
+        "4. IV Flow Rate",
+        "Total Volume (mL) \u{00F7} Time (hours)",
+        "ivFlowRate",
+    ),
+    (
+        "5. Drops Per Minute",
+        "(Volume \u{00D7} Drop Factor) \u{00F7} Time (min)",
+        "dropRate",
+    ),
+    (
+        "6. Weight-Based Dosing",
+        "Dose/kg \u{00D7} Patient Weight (kg)",
+        "weightDoseBasic",
+    ),
 ];
 
 fn rows(cells: &[&[&str]]) -> Vec<Vec<String>> {
-    cells.iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect()
+    cells
+        .iter()
+        .map(|r| r.iter().map(|c| c.to_string()).collect())
+        .collect()
 }
 
 fn table(title: &str, headers: &[&str], cells: &[&[&str]]) -> Vec<Block> {
     vec![
         Block::title(title),
-        Block::Table { title: None, headers: headers.iter().map(|h| h.to_string()).collect(), rows: rows(cells) },
+        Block::Table {
+            title: None,
+            headers: headers.iter().map(|h| h.to_string()).collect(),
+            rows: rows(cells),
+        },
     ]
 }
 
 fn note(text: &str) -> Block {
-    Block::Text { text: text.to_string(), tone: Tone::Neutral }
+    Block::Text {
+        text: text.to_string(),
+        tone: Tone::Neutral,
+    }
 }
 
 impl QuickRef {
@@ -116,11 +161,23 @@ impl QuickRef {
     /// number. Then the 'input' listener of that input runs. Returns false when the
     /// panel has no such input.
     pub fn set_field(&mut self, id: &str, text: &str) -> bool {
-        let Some(i) = QuickRef::index(id) else { return false };
-        self.values[i] = if keeps(text) { text.trim().to_string() } else { String::new() };
+        let Some(i) = QuickRef::index(id) else {
+            return false;
+        };
+        self.values[i] = if keeps(text) {
+            text.trim().to_string()
+        } else {
+            String::new()
+        };
         let v = self.number(id);
         // `isNaN(v) ? '' : formatNumber(...)`
-        let conv = |f: f64, decimals: usize| if v.is_nan() { String::new() } else { js::format_number(f, decimals) };
+        let conv = |f: f64, decimals: usize| {
+            if v.is_nan() {
+                String::new()
+            } else {
+                js::format_number(f, decimals)
+            }
+        };
         match id {
             "convKg" => self.put("convLb", conv(v * 2.2, 2)),
             "convLb" => self.put("convKg", conv(v / 2.2, 2)),
@@ -140,8 +197,11 @@ impl QuickRef {
                 };
             }
             "pediaAge" => {
-                self.pedia_bp_result =
-                    if v.is_nan() { NO_RESULT.to_string() } else { mmhg(v * 2.0 + 70.0) };
+                self.pedia_bp_result = if v.is_nan() {
+                    NO_RESULT.to_string()
+                } else {
+                    mmhg(v * 2.0 + 70.0)
+                };
             }
             _ => {}
         }
@@ -149,7 +209,14 @@ impl QuickRef {
     }
 
     fn field(&self, id: &str, suffix: &str, placeholder: &str, accessible: &str) -> Block {
-        number_field(id, self.value(id).unwrap_or(""), None, Some(suffix), placeholder, accessible)
+        number_field(
+            id,
+            self.value(id).unwrap_or(""),
+            None,
+            Some(suffix),
+            placeholder,
+            accessible,
+        )
     }
 
     /// The screen of the Quick Reference panel.
@@ -159,7 +226,11 @@ impl QuickRef {
             note("Core clinical bedside formulas with instant interactive calculators:"),
             Block::Table {
                 title: None,
-                headers: vec!["Formula".to_string(), "Core Equation".to_string(), "Launch".to_string()],
+                headers: vec![
+                    "Formula".to_string(),
+                    "Core Equation".to_string(),
+                    "Launch".to_string(),
+                ],
                 rows: Vec::new(),
             },
             Block::Choices(
@@ -189,7 +260,12 @@ impl QuickRef {
             ],
         ));
         let converters = [
-            ("Weight Conversion", ("convKg", "kg", "Weight in kg"), ("convLb", "lb", "Weight in lb"), "1 kg = 2.2 lb"),
+            (
+                "Weight Conversion",
+                ("convKg", "kg", "Weight in kg"),
+                ("convLb", "lb", "Weight in lb"),
+                "1 kg = 2.2 lb",
+            ),
             (
                 "Temperature Conversion",
                 ("convC", "\u{00B0}C", "Temperature in degrees Celsius"),
@@ -218,8 +294,14 @@ impl QuickRef {
         b.push(Block::title("MAP Calculator"));
         b.push(self.field("mapSys", "sys", "Systolic", "Systolic BP in mmHg"));
         b.push(self.field("mapDia", "dia", "Diastolic", "Diastolic BP in mmHg"));
-        b.push(Block::Rows { title: None, rows: vec![(self.map_result.clone(), "MAP".to_string())], tone: Tone::Neutral });
-        b.push(note("MAP = (2 \u{00D7} Diastolic + Systolic) \u{00F7} 3. Normal: 70-100 mmHg"));
+        b.push(Block::Rows {
+            title: None,
+            rows: vec![(self.map_result.clone(), "MAP".to_string())],
+            tone: Tone::Neutral,
+        });
+        b.push(note(
+            "MAP = (2 \u{00D7} Diastolic + Systolic) \u{00F7} 3. Normal: 70-100 mmHg",
+        ));
         b.push(Block::title("Pediatric Normal Systolic BP"));
         b.push(self.field("pediaAge", "years", "Age", "Age in years"));
         b.push(Block::Rows {
@@ -256,7 +338,12 @@ impl QuickRef {
         b.extend(table(
             "Swan-Ganz Normal Values",
             &["Chamber", "Systolic", "Diastolic"],
-            &[&["RA", "2-6", "2-8"], &["RV", "20-30", "0-8"], &["PA", "20-30", "8-15"], &["PCWP", "6-12"]],
+            &[
+                &["RA", "2-6", "2-8"],
+                &["RV", "20-30", "0-8"],
+                &["PA", "20-30", "8-15"],
+                &["PCWP", "6-12"],
+            ],
         ));
         // The pupil scale: one dot of 4 px per mm for each size from 1 to 8 mm.
         b.push(Block::title("Pupil Scale (mm)"));

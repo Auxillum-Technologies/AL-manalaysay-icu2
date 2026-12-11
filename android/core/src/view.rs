@@ -38,7 +38,10 @@ pub struct Action {
 
 impl Action {
     pub fn new(name: &str, arg: impl Into<String>) -> Action {
-        Action { name: name.to_string(), arg: arg.into() }
+        Action {
+            name: name.to_string(),
+            arg: arg.into(),
+        }
     }
 }
 
@@ -101,21 +104,53 @@ pub enum Block {
     /// A row or grid of options. One option is active.
     Choices(Vec<Choice>),
     Field(Field),
-    Button { label: String, action: Action, primary: bool },
+    Button {
+        label: String,
+        action: Action,
+        primary: bool,
+    },
     /// A dose warning or an information note.
-    Notice { tone: Tone, text: String },
+    Notice {
+        tone: Tone,
+        text: String,
+    },
     /// A card with a title and text, for example the bolus card. "\n" starts a new line.
-    Card { title: String, text: String, tone: Tone },
+    Card {
+        title: String,
+        text: String,
+        tone: Tone,
+    },
     /// The dose range bar. The marker is at `percent` (0 to 100).
-    RangeBar { percent: f64, min_label: String, max_label: String },
+    RangeBar {
+        percent: f64,
+        min_label: String,
+        max_label: String,
+    },
     Result(ResultCard),
     /// Label and value rows, for example the mixing instructions.
-    Rows { title: Option<String>, rows: Vec<(String, String)>, tone: Tone },
+    Rows {
+        title: Option<String>,
+        rows: Vec<(String, String)>,
+        tone: Tone,
+    },
     /// The step-by-step computation formula.
-    Formula { title: String, equation: String, steps: Vec<Step>, final_label: String, final_value: String },
-    Table { title: Option<String>, headers: Vec<String>, rows: Vec<Vec<String>> },
+    Formula {
+        title: String,
+        equation: String,
+        steps: Vec<Step>,
+        final_label: String,
+        final_value: String,
+    },
+    Table {
+        title: Option<String>,
+        headers: Vec<String>,
+        rows: Vec<Vec<String>>,
+    },
     /// A line of text.
-    Text { text: String, tone: Tone },
+    Text {
+        text: String,
+        tone: Tone,
+    },
 }
 
 impl Block {
@@ -124,11 +159,17 @@ impl Block {
     }
 
     pub fn notice(tone: Tone, s: impl Into<String>) -> Block {
-        Block::Notice { tone, text: s.into() }
+        Block::Notice {
+            tone,
+            text: s.into(),
+        }
     }
 
     pub fn text(s: impl Into<String>) -> Block {
-        Block::Text { text: s.into(), tone: Tone::Neutral }
+        Block::Text {
+            text: s.into(),
+            tone: Tone::Neutral,
+        }
     }
 
     /// The text of the block in reading order, one entry for each line on the website page.
@@ -162,7 +203,11 @@ impl Block {
                 push(title);
                 push(text);
             }
-            Block::RangeBar { min_label, max_label, .. } => {
+            Block::RangeBar {
+                min_label,
+                max_label,
+                ..
+            } => {
                 push(min_label);
                 push(max_label);
             }
@@ -184,7 +229,13 @@ impl Block {
                     push(v);
                 }
             }
-            Block::Formula { title, equation, steps, final_label, final_value } => {
+            Block::Formula {
+                title,
+                equation,
+                steps,
+                final_label,
+                final_value,
+            } => {
                 push(title);
                 push(equation);
                 for s in steps {
@@ -195,7 +246,11 @@ impl Block {
                 push(final_label);
                 push(final_value);
             }
-            Block::Table { title, headers, rows } => {
+            Block::Table {
+                title,
+                headers,
+                rows,
+            } => {
                 if let Some(t) = title {
                     push(t);
                 }
@@ -216,7 +271,12 @@ impl Block {
 
 /// The text lines of a list of blocks, normalised as the parity tests compare them.
 pub fn page_lines(blocks: &[Block]) -> Vec<String> {
-    blocks.iter().flat_map(|b| b.lines()).map(|l| normalize_line(&l)).filter(|l| has_alnum(l)).collect()
+    blocks
+        .iter()
+        .flat_map(|b| b.lines())
+        .map(|l| normalize_line(&l))
+        .filter(|l| has_alnum(l))
+        .collect()
 }
 
 /// Removes icons (emoji and dingbats) and collapses white space, as the website

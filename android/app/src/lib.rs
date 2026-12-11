@@ -83,7 +83,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_accept_disclaimer(move || {
         let ui = w.unwrap();
         let mut app = a.borrow_mut();
-        let Some(key) = app.pending.take() else { return };
+        let Some(key) = app.pending.take() else {
+            return;
+        };
         if !app.session.open(&key) {
             return;
         }
@@ -293,14 +295,20 @@ fn refresh_calc(ui: &MainWindow, app: &App) {
 
 fn open_table(ui: &MainWindow, app: &App) {
     use icudrip_core::table::{self, HEADING};
-    let Some(t) = table::dosing_table(&app.session) else { return };
+    let Some(t) = table::dosing_table(&app.session) else {
+        return;
+    };
     let mut page = Vec::new();
     match &t.message {
         Some(m) => page.push(Block::notice(icudrip_core::view::Tone::Warning, m.clone())),
         None => {
             page.push(Block::Rows {
                 title: None,
-                rows: t.info().into_iter().map(|(l, v)| (l.to_string(), v)).collect(),
+                rows: t
+                    .info()
+                    .into_iter()
+                    .map(|(l, v)| (l.to_string(), v))
+                    .collect(),
                 tone: icudrip_core::view::Tone::Info,
             });
             page.push(Block::Table {
@@ -323,10 +331,18 @@ fn export_table(app: &App) -> String {
         return "There is no table to export.".into();
     };
     match export::write_xlsx(&t, &platform::export_dir()) {
-        Ok(Some(path)) => match platform::share_file(&path, export::XLSX_MIME, "Share dosing table") {
-            Ok(()) => format!("Saved {}. Pick an app to open or share it.", export::file_name(&t)),
-            Err(e) => format!("Saved {}, but the share menu did not open: {e}", export::file_name(&t)),
-        },
+        Ok(Some(path)) => {
+            match platform::share_file(&path, export::XLSX_MIME, "Share dosing table") {
+                Ok(()) => format!(
+                    "Saved {}. Pick an app to open or share it.",
+                    export::file_name(&t)
+                ),
+                Err(e) => format!(
+                    "Saved {}, but the share menu did not open: {e}",
+                    export::file_name(&t)
+                ),
+            }
+        }
         Ok(None) => "This table has no rows to export.".into(),
         Err(e) => format!("The export failed: {e}"),
     }
@@ -339,7 +355,10 @@ fn open_entry(ui: &MainWindow, app: &mut App, key: &str) {
 }
 
 fn refresh_quickref(app: &App) {
-    convert::reconcile(&app.quickref, convert::blocks(&app.quick.page(), &app.quick_typed));
+    convert::reconcile(
+        &app.quickref,
+        convert::blocks(&app.quick.page(), &app.quick_typed),
+    );
 }
 
 mod home {
@@ -368,7 +387,8 @@ mod home {
             .into_iter()
             .map(|d| {
                 // card_lines: category, name, generic, dose unit, then optional lines.
-                let lines: Vec<String> = card_lines(d).iter().map(|l| convert::display(l)).collect();
+                let lines: Vec<String> =
+                    card_lines(d).iter().map(|l| convert::display(l)).collect();
                 UiEntry {
                     key: d.key.into(),
                     title: lines[1].clone().into(),
