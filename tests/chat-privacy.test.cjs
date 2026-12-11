@@ -9,9 +9,16 @@ const root = path.join(__dirname, '..');
 // The site runs in headless Chrome, so these tests check what a user sees, not the source text.
 let site;
 let skipReason;
+// A missing Chrome fails these tests. ICU_SKIP_BROWSER_TESTS=1 skips them on purpose, with the reason printed.
 before(async () => {
+  if (process.env.ICU_SKIP_BROWSER_TESTS === '1') {
+    skipReason = 'ICU_SKIP_BROWSER_TESTS=1 is set, so the browser tests did not run (they need Chrome)';
+    return;
+  }
   site = await openSite();
-  if (!site) skipReason = 'Chrome not found (set CHROME_PATH)';
+  if (!site) {
+    throw new Error('Chrome not found. Set CHROME_PATH, or set ICU_SKIP_BROWSER_TESTS=1 to skip the browser tests.');
+  }
 });
 after(async () => {
   if (site) await site.close();

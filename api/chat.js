@@ -85,13 +85,18 @@ function sendJson(res, status, payload) {
 // On Vercel, x-real-ip holds the client address. Vercel documents it as identical to
 // x-forwarded-for, which Vercel overwrites "to prevent IP spoofing":
 // https://vercel.com/docs/headers/request-headers#x-real-ip
+// https://vercel.com/docs/headers/request-headers#x-forwarded-for
 // The ipAddress() helper in @vercel/functions reads the same header.
-// Vercel sets the VERCEL system environment variable in its functions.
+// A request is on Vercel when it carries x-vercel-id, which Vercel sends to each deployment
+// ("The following headers are sent to each Vercel deployment",
+// https://vercel.com/docs/headers/request-headers#x-vercel-id), or when the VERCEL
+// system environment variable is set. Neither depends only on a project setting.
 // The first x-forwarded-for value is not used: a client can send its own value.
-// Outside Vercel (server.js), a client can also send x-real-ip, so the socket address is used.
+// Outside Vercel (server.js listens on 127.0.0.1 only), the socket address is the client address.
 function clientIp(req) {
+  const onVercel = Boolean(process.env.VERCEL) || typeof req.headers['x-vercel-id'] === 'string';
   const realIp = req.headers['x-real-ip'];
-  if (process.env.VERCEL && typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  if (onVercel && typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
@@ -174,7 +179,7 @@ async function pipeModelStream(body, onText) {
       if (data === '[DONE]') return stopReason;
       let event;
       try { event = JSON.parse(data); } catch { continue; }
-      if (event.error) throw new Error(event.error.message || 'Upstream stream error');
+      if (event.error) throw new Error(String(event.error.message || 'Upstream stream error').slice(0, 500));
       if (!servedModel && event.model) {
         servedModel = event.model;
         console.log('[chat] served by', servedModel);
@@ -239,7 +244,7 @@ async function screenWithJev(messages) {
       emergency: typeof emergency.noul === 'number' && emergency.noul >= JEV_EMERGENCY_MIN_PROBABILITY
     };
   } catch (err) {
-    console.error('[chat] jev failed:', err.message);
+    console.error('[chat] jev failed:', String(err.message).slice(0, 300));
     return null;
   } finally {
     clearTimeout(timer);
@@ -309,7 +314,7 @@ async function handler(req, res) {
       })
     });
   } catch (err) {
-    console.error('[chat] upstream request failed:', err.message);
+    console.error('[chat] upstream request failed:', String(err.message).slice(0, 500));
     return sendJson(res, 502, { error: 'AI service unreachable' });
   }
 
@@ -329,7 +334,7 @@ async function handler(req, res) {
     if (stopReason === 'length') res.write('\n\n_(Answer cut short. Ask a narrower question for the rest.)_');
   } catch (err) {
     if (!controller.signal.aborted) {
-      console.error('[chat] stream failed:', err.message);
+      console.error('[chat] stream failed:', String(err.message).slice(0, 500));
       res.write('\n\n_(Connection to the AI service was interrupted.)_');
     }
   }
