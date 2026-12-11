@@ -45,7 +45,8 @@ Add this entry:
 Use `serverUrl`.
 Antigravity supports only Streamable HTTP for remote servers, and it does not accept `httpUrl` or `sseUrl`.
 In the CLI, `agy mcp add --type http icudrip https://icudrip.com/api/mcp` adds the same server to the global file.
-Run `agy mcp list` or `/mcp` to see the connection status and the tools.
+`agy mcp list` shows only the servers in the global file and their config status, not workspace servers or tools.
+Run `/mcp` to see the connection status and the tools.
 Then run the fictional test in Test example below.
 For 0.1 mcg/kg/min, a fictional 70 kg, and 80 mcg/mL, the expected result is 5.25 mL/hr.
 In the IDE, click the `...` menu at the top of the agent panel, then MCP Servers, then Manage MCP Servers, then View raw config.
@@ -58,6 +59,8 @@ Keep this approval on for normal use.
 
 ### Gemini CLI
 
+Trust the project folder first.
+In an untrusted folder, the Gemini CLI 0.73.0 disables all MCP servers, and `gemini mcp add` fails.
 Add the server to a project settings file, `.gemini/settings.json`:
 
 ```json
