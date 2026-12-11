@@ -18,6 +18,8 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.ico': 'image/x-icon',
   '.md': 'text/markdown; charset=utf-8'
 };
@@ -32,7 +34,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (reqUrl === '/') reqUrl = '/index.html';
+  if (reqUrl.endsWith('/')) reqUrl += 'index.html';
   if (path.basename(reqUrl).startsWith('.env')) {
     res.writeHead(403);
     res.end('Access Denied');

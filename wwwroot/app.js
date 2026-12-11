@@ -5321,6 +5321,11 @@ function init() {
 
 document.addEventListener('DOMContentLoaded', () => {
   init();
+  // Deep link from the drug reference pages: /?drug=<key> opens that calculator.
+  const linkedDrug = new URLSearchParams(location.search).get('drug');
+  if (linkedDrug && Object.prototype.hasOwnProperty.call(DRUGS, linkedDrug)) {
+    openCalculator(linkedDrug);
+  }
   try {
     const saved = localStorage.getItem('icu_user_rating');
     if (saved) {

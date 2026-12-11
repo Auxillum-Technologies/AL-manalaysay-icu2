@@ -1,0 +1,518 @@
+# ICU Drip: full drug reference
+
+Source: https://icudrip.com/drugs/ (updated 2026-12-11)
+
+Reference only. Check every dose, concentration, and rate against your institution protocol and with a pharmacist or physician before you give a drug. This page does not replace clinical judgment.
+
+## Dopamine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/dopamine/
+Generic name: Dopamine HCl
+Class: Vasopressor
+Formulation: 200 mg / 5 cc vial (40 mg/cc)
+Dose unit: mcg/kg/min
+Usual range: 1–20 mcg/kg/min
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/min) × weight (kg) × 60 ÷ concentration (mcg/mL)
+Example: 3 mcg/kg/min for a 70 kg patient, using 200 mg in 250 mL (800 mcg/mL), runs at 15.75 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Single | 200 mg | 245 mL | 800 mcg/mL | 15.75 mL/hr |
+| 250 mL | Double | 400 mg | 240 mL | 1,600 mcg/mL | 7.88 mL/hr |
+| 250 mL | Triple | 600 mg | 235 mL | 2,400 mcg/mL | 5.25 mL/hr |
+| 250 mL | Quadro | 800 mg | 230 mL | 3,200 mcg/mL | 3.94 mL/hr |
+| 250 mL | Penta | 1,000 mg | 225 mL | 4,000 mcg/mL | 3.15 mL/hr |
+| 100 mL | Single | 80 mg | 98 mL | 800 mcg/mL | 15.75 mL/hr |
+| 100 mL | Double | 160 mg | 96 mL | 1,600 mcg/mL | 7.88 mL/hr |
+| 100 mL | Triple | 240 mg | 94 mL | 2,400 mcg/mL | 5.25 mL/hr |
+| 100 mL | Quadro | 320 mg | 92 mL | 3,200 mcg/mL | 3.94 mL/hr |
+| 100 mL | Penta | 400 mg | 90 mL | 4,000 mcg/mL | 3.15 mL/hr |
+| 50 mL | Single | 40 mg | 49 mL | 800 mcg/mL | 15.75 mL/hr |
+| 50 mL | Double | 80 mg | 48 mL | 1,600 mcg/mL | 7.88 mL/hr |
+| 50 mL | Triple | 120 mg | 47 mL | 2,400 mcg/mL | 5.25 mL/hr |
+| 50 mL | Quadro | 160 mg | 46 mL | 3,200 mcg/mL | 3.94 mL/hr |
+| 50 mL | Penta | 200 mg | 45 mL | 4,000 mcg/mL | 3.15 mL/hr |
+
+Notes: Low dose (1–5 mcg/kg/min): renal vasodilation. Medium (5–10): increased cardiac output. High (>10): α-adrenergic vasoconstriction.
+
+## Dobutamine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/dobutamine/
+Generic name: Dobutamine HCl
+Class: Inotrope
+Formulation: 250 mg / 20 cc vial or 50 mg / 5 cc amp
+Dose unit: mcg/kg/min
+Usual range: 2.5–20 mcg/kg/min
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/min) × weight (kg) × 60 ÷ concentration (mcg/mL)
+Example: 4 mcg/kg/min for a 70 kg patient, using 250 mg in 250 mL (1,000 mcg/mL), runs at 16.8 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Single | 250 mg | 230 mL | 1,000 mcg/mL | 16.8 mL/hr |
+| 250 mL | Double | 500 mg | 210 mL | 2,000 mcg/mL | 8.4 mL/hr |
+| 250 mL | Triple | 750 mg | 190 mL | 3,000 mcg/mL | 5.6 mL/hr |
+| 250 mL | Quadro | 1,000 mg | 170 mL | 4,000 mcg/mL | 4.2 mL/hr |
+| 250 mL | Penta | 1,250 mg | 150 mL | 5,000 mcg/mL | 3.36 mL/hr |
+| 100 mL | Single | 100 mg | 92 mL | 1,000 mcg/mL | 16.8 mL/hr |
+| 100 mL | Double | 200 mg | 84 mL | 2,000 mcg/mL | 8.4 mL/hr |
+| 100 mL | Triple | 300 mg | 76 mL | 3,000 mcg/mL | 5.6 mL/hr |
+| 100 mL | Quadro | 400 mg | 68 mL | 4,000 mcg/mL | 4.2 mL/hr |
+| 100 mL | Penta | 500 mg | 60 mL | 5,000 mcg/mL | 3.36 mL/hr |
+| 50 mL | Single | 50 mg | 46 mL | 1,000 mcg/mL | 16.8 mL/hr |
+| 50 mL | Double | 100 mg | 42 mL | 2,000 mcg/mL | 8.4 mL/hr |
+| 50 mL | Triple | 150 mg | 38 mL | 3,000 mcg/mL | 5.6 mL/hr |
+| 50 mL | Quadro | 200 mg | 34 mL | 4,000 mcg/mL | 4.2 mL/hr |
+| 50 mL | Penta | 250 mg | 30 mL | 5,000 mcg/mL | 3.36 mL/hr |
+
+Notes: Primarily β1-agonist for inotropy. Typical range 2.5–20 mcg/kg/min.
+
+## Norepinephrine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/norepinephrine/
+Generic name: Norepinephrine Bitartrate
+Class: Vasopressor
+Formulation: 4 mg / 4 cc or 2 mg / 2 cc per ampule
+Dose unit: mcg/kg/min
+Usual range: 0.01–3 mcg/kg/min
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/min) × weight (kg) × 60 ÷ concentration (mcg/mL)
+Example: 0.3 mcg/kg/min for a 70 kg patient, using 4 mg in 50 mL (80 mcg/mL), runs at 15.75 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 50 mL | Single | 4 mg | 46 mL | 80 mcg/mL | 15.75 mL/hr |
+| 50 mL | Double | 8 mg | 42 mL | 160 mcg/mL | 7.88 mL/hr |
+| 50 mL | Triple | 12 mg | 38 mL | 240 mcg/mL | 5.25 mL/hr |
+| 50 mL | Quadro | 16 mg | 34 mL | 320 mcg/mL | 3.94 mL/hr |
+| 50 mL | Penta | 20 mg | 30 mL | 400 mcg/mL | 3.15 mL/hr |
+| 100 mL | Single (4mg) | 4 mg | 96 mL | 40 mcg/mL | 31.5 mL/hr |
+| 100 mL | Single (8mg) | 8 mg | 92 mL | 80 mcg/mL | 15.75 mL/hr |
+| 100 mL | Double (16mg) | 16 mg | 84 mL | 160 mcg/mL | 7.88 mL/hr |
+| 100 mL | Triple (24mg) | 24 mg | 76 mL | 240 mcg/mL | 5.25 mL/hr |
+| 100 mL | Quadro (32mg) | 32 mg | 68 mL | 320 mcg/mL | 3.94 mL/hr |
+| 100 mL | Penta (40mg) | 40 mg | 60 mL | 400 mcg/mL | 3.15 mL/hr |
+| 250 mL | Single (4mg) | 4 mg | 246 mL | 16 mcg/mL | 78.75 mL/hr |
+| 250 mL | Single (20mg) | 20 mg | 230 mL | 80 mcg/mL | 15.75 mL/hr |
+| 250 mL | Double (40mg) | 40 mg | 210 mL | 160 mcg/mL | 7.88 mL/hr |
+| 250 mL | Triple (60mg) | 60 mg | 190 mL | 240 mcg/mL | 5.25 mL/hr |
+| 250 mL | Quadro (80mg) | 80 mg | 170 mL | 320 mcg/mL | 3.94 mL/hr |
+| 250 mL | Penta (100mg) | 100 mg | 150 mL | 400 mcg/mL | 3.15 mL/hr |
+
+Bolus: Syringe 1: Norepinephrine 2 mg + 48 cc PNSS → Syringe 2: 2 cc from S1 + 8 cc PNSS. Bolus conc: 0.0008 mg/cc.
+
+Notes: First-line vasopressor in septic shock. Dose range 0.01–3 mcg/kg/min.
+
+## Epinephrine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/epinephrine/
+Generic name: Epinephrine HCl
+Class: Vasopressor
+Formulation: 1 mg in 1 cc ampule
+Dose unit: mcg/kg/min
+Usual range: 0.1–0.9 mcg/kg/min
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/min) × weight (kg) × 60 ÷ concentration (mcg/mL)
+Example: 0.2 mcg/kg/min for a 70 kg patient, using 5 mg in 250 mL (20 mcg/mL), runs at 42 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Single | 5 mg | 245 mL | 20 mcg/mL | 42 mL/hr |
+| 250 mL | Double | 10 mg | 240 mL | 40 mcg/mL | 21 mL/hr |
+| 250 mL | Triple | 15 mg | 235 mL | 60 mcg/mL | 14 mL/hr |
+| 250 mL | Quadro | 20 mg | 230 mL | 80 mcg/mL | 10.5 mL/hr |
+| 250 mL | Penta | 25 mg | 225 mL | 100 mcg/mL | 8.4 mL/hr |
+| 100 mL | Single | 2 mg | 98 mL | 20 mcg/mL | 42 mL/hr |
+| 100 mL | Double | 4 mg | 96 mL | 40 mcg/mL | 21 mL/hr |
+| 100 mL | Triple | 6 mg | 94 mL | 60 mcg/mL | 14 mL/hr |
+| 100 mL | Quadro | 8 mg | 92 mL | 80 mcg/mL | 10.5 mL/hr |
+| 100 mL | Penta | 10 mg | 90 mL | 100 mcg/mL | 8.4 mL/hr |
+| 50 mL | Single | 1 mg | 49 mL | 20 mcg/mL | 42 mL/hr |
+| 50 mL | Double | 2 mg | 48 mL | 40 mcg/mL | 21 mL/hr |
+| 50 mL | Triple | 3 mg | 47 mL | 60 mcg/mL | 14 mL/hr |
+| 50 mL | Quadro | 4 mg | 46 mL | 80 mcg/mL | 10.5 mL/hr |
+| 50 mL | Penta | 5 mg | 45 mL | 100 mcg/mL | 8.4 mL/hr |
+
+Bolus: Bolus: 1 amp = 1,000 units.
+Syringe 1: 1 amp + 10 cc PNSS (1:10,000)
+Syringe 2: 1 cc from S1 + 10 cc PNSS (1:100,000)
+Syringe 3: 5 cc from S2 + 5 cc PNSS (1:200,000)
+
+Notes: Maintenance infusion: 0.1–0.9 mcg/kg/min. Both α and β agonist.
+
+## Vasopressin Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/vasopressin/
+Generic name: Argipressin / Antidiuretic Hormone
+Class: Vasopressor
+Formulation: 20 units / 1 mL vial
+Dose unit: units/min
+Usual range: 0.01–0.06 units/min
+
+Formula: Flow rate (mL/hr) = dose (units/min) × 60 ÷ concentration (units/mL)
+Example: 0.03 units/min, using 20 units in 100 mL (0.2 units/mL), runs at 9 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 100 mL | Standard (20u/100mL) | 20 units | 99 mL | 0.2 units/mL | 9 mL/hr |
+| 100 mL | Fluid-Restricted (40u/100mL) | 40 units | 98 mL | 0.4 units/mL | 4.5 mL/hr |
+
+Notes: Non-adrenergic, non-weight-based second-line vasopressor for septic/vasodilatory shock. Usually run as a fixed dose (standard 0.03 units/min), not continually titrated. Give via central line only (vesicant — extravasation risk). Monitor MAP, digit/skin perfusion, urine output, and serum sodium (hyponatremia risk from V2-receptor water retention).
+
+## Isosorbide Dinitrate Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/isosorbide-dinitrate/
+Generic name: Isosorbide Dinitrate
+Class: Vasodilator
+Formulation: 10 mg / 10 cc amp
+Dose unit: mg/hr
+Usual range: 1–10 mg/hr
+
+Formula: Flow rate (mL/hr) = dose (mg/hr) ÷ concentration (mg/mL)
+Example: 2 mg/hr, using 10 mg in 100 mL (0.1 mg/mL), runs at 20 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 100 mL | Single | 10 mg | 90 mL | 0.1 mg/mL | 20 mL/hr |
+| 100 mL | Double | 20 mg | 80 mL | 0.2 mg/mL | 10 mL/hr |
+| 100 mL | Triple | 30 mg | 70 mL | 0.3 mg/mL | 6.67 mL/hr |
+| 100 mL | Quadro | 40 mg | 60 mL | 0.4 mg/mL | 5 mL/hr |
+| 100 mL | Penta | 50 mg | 50 mL | 0.5 mg/mL | 4 mL/hr |
+| 50 mL | Single | 5 mg | 45 mL | 0.1 mg/mL | 20 mL/hr |
+| 50 mL | Double | 10 mg | 40 mL | 0.2 mg/mL | 10 mL/hr |
+| 50 mL | Triple | 15 mg | 35 mL | 0.3 mg/mL | 6.67 mL/hr |
+| 50 mL | Quadro | 20 mg | 30 mL | 0.4 mg/mL | 5 mL/hr |
+| 50 mL | Penta | 25 mg | 25 mL | 0.5 mg/mL | 4 mL/hr |
+
+Notes: Nitrate vasodilator for angina/heart failure.
+
+## Nitroglycerin Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/nitroglycerin/
+Generic name: Nitroglycerin
+Class: Vasodilator
+Formulation: 10 mg / 10 cc amp
+Dose unit: mg/hr
+Usual range: 0.5–10 mg/hr
+
+Formula: Flow rate (mL/hr) = dose (mg/hr) ÷ concentration (mg/mL)
+Example: 1 mg/hr, using 25 mg in 250 mL (0.1 mg/mL), runs at 10 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Single | 25 mg | 225 mL | 0.1 mg/mL | 10 mL/hr |
+| 250 mL | Double | 50 mg | 200 mL | 0.2 mg/mL | 5 mL/hr |
+| 250 mL | Triple | 75 mg | 175 mL | 0.3 mg/mL | 3.33 mL/hr |
+| 250 mL | Quadro | 100 mg | 150 mL | 0.4 mg/mL | 2.5 mL/hr |
+| 250 mL | Penta | 125 mg | 125 mL | 0.5 mg/mL | 2 mL/hr |
+| 100 mL | Single | 10 mg | 90 mL | 0.1 mg/mL | 10 mL/hr |
+| 100 mL | Double | 20 mg | 80 mL | 0.2 mg/mL | 5 mL/hr |
+| 100 mL | Triple | 30 mg | 70 mL | 0.3 mg/mL | 3.33 mL/hr |
+| 100 mL | Quadro | 40 mg | 60 mL | 0.4 mg/mL | 2.5 mL/hr |
+| 100 mL | Penta | 50 mg | 50 mL | 0.5 mg/mL | 2 mL/hr |
+| 50 mL | Single | 5 mg | 45 mL | 0.1 mg/mL | 10 mL/hr |
+| 50 mL | Double | 10 mg | 40 mL | 0.2 mg/mL | 5 mL/hr |
+| 50 mL | Triple | 15 mg | 35 mL | 0.3 mg/mL | 3.33 mL/hr |
+| 50 mL | Quadro | 20 mg | 30 mL | 0.4 mg/mL | 2.5 mL/hr |
+| 50 mL | Penta | 25 mg | 25 mL | 0.5 mg/mL | 2 mL/hr |
+
+Bolus: Bolus: 0.1 mg/cc IV push (1 mg + 9 cc PNSS)
+
+Notes: Nitrate vasodilator. Use non-PVC tubing.
+
+## Nicardipine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/nicardipine/
+Generic name: Nicardipine HCl
+Class: Vasodilator
+Formulation: 10 mg / 10 cc or 2 mg / 2 cc ampule
+Dose unit: mg/hr
+Usual range: 1–15 mg/hr
+
+Formula: Flow rate (mL/hr) = dose (mg/hr) ÷ concentration (mg/mL)
+Example: 2 mg/hr, using 10 mg in 100 mL (0.1 mg/mL), runs at 20 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 100 mL | Single | 10 mg | 90 mL | 0.1 mg/mL | 20 mL/hr |
+| 100 mL | Double | 20 mg | 80 mL | 0.2 mg/mL | 10 mL/hr |
+| 100 mL | Triple | 30 mg | 70 mL | 0.3 mg/mL | 6.67 mL/hr |
+| 100 mL | Quadro | 40 mg | 60 mL | 0.4 mg/mL | 5 mL/hr |
+| 100 mL | Penta | 50 mg | 50 mL | 0.5 mg/mL | 4 mL/hr |
+| 50 mL | Single | 5 mg | 45 mL | 0.1 mg/mL | 20 mL/hr |
+| 50 mL | Double | 10 mg | 40 mL | 0.2 mg/mL | 10 mL/hr |
+| 50 mL | Triple | 15 mg | 35 mL | 0.3 mg/mL | 6.67 mL/hr |
+| 50 mL | Quadro | 20 mg | 30 mL | 0.4 mg/mL | 5 mL/hr |
+| 50 mL | Penta | 25 mg | 25 mL | 0.5 mg/mL | 4 mL/hr |
+
+Notes: Calcium channel blocker for hypertensive emergencies. Typical 5–15 mg/hr.
+
+## Amiodarone Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/amiodarone/
+Generic name: Amiodarone HCl
+Class: Antiarrhythmic
+Formulation: 150 mg / 3 cc per ampule
+Dose unit: mg/hr
+Usual range: 0.5–50 mg/hr
+
+Formula: Flow rate (mL/hr) = dose (mg/hr) ÷ concentration (mg/mL)
+Example: 30 mg/hr, using 600 mg in 250 mL (2.4 mg/mL), runs at 12.5 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Standard | 600 mg | 238 mL | 2.4 mg/mL | 12.5 mL/hr |
+| 250 mL | High | 1,000 mg | 230 mL | 4 mg/mL | 7.5 mL/hr |
+| 250 mL | Double | 2,000 mg | 210 mL | 8 mg/mL | 3.75 mL/hr |
+| 100 mL | Standard | 400 mg | 92 mL | 4 mg/mL | 7.5 mL/hr |
+| 100 mL | Double | 800 mg | 84 mL | 8 mg/mL | 3.75 mL/hr |
+| 50 mL | Standard | 200 mg | 46 mL | 4 mg/mL | 7.5 mL/hr |
+| 50 mL | Double | 400 mg | 42 mL | 8 mg/mL | 3.75 mL/hr |
+
+Bolus: IVTT bolus: 150 mg slow IV push
+
+Notes: Standard protocol: 150 mg bolus → 1 mg/min × 6 hrs → 0.5 mg/min × 18 hrs.
+
+## Esmolol Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/esmolol/
+Generic name: Esmolol HCl
+Class: Antiarrhythmic
+Formulation: 100 mg / 10 ml per ampule
+Dose unit: mcg/kg/min
+Usual range: 25–200 mcg/kg/min
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/min) × weight (kg) × 60 ÷ concentration (mcg/mL)
+Example: 40 mcg/kg/min for a 70 kg patient, using 600 mg in 80 mL (7,500 mcg/mL), runs at 22.4 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 80 mL | Standard | 600 mg | 20 mL | 7,500 mcg/mL | 22.4 mL/hr |
+
+Bolus: IV loading dose: 0.5 mg/kg over 1 min. Starting maintenance: 50 mcg/kg/min.
+
+Notes: Ultra-short-acting β-blocker. Loading 0.5 mg/kg, maintenance 25–200 mcg/kg/min.
+
+## Dexmedetomidine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/dexmedetomidine/
+Generic name: Dexmedetomidine HCl
+Class: Sedative
+Formulation: 100 mcg / ml (2 cc)
+Dose unit: mcg/kg/hr
+Usual range: 0.1–0.8 mcg/kg/hr
+
+Formula: Flow rate (mL/hr) = dose (mcg/kg/hr) × weight (kg) ÷ concentration (mcg/mL)
+Example: 0.2 mcg/kg/hr for a 70 kg patient, using 0.2 mg in 100 mL (2 mcg/mL), runs at 7 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 100 mL | Standard | 0.2 mg | 98 mL | 2 mcg/mL | 7 mL/hr |
+| 100 mL | Double | 0.4 mg | 96 mL | 4 mcg/mL | 3.5 mL/hr |
+| 50 mL | Standard | 0.2 mg | 48 mL | 4 mcg/mL | 3.5 mL/hr |
+
+Notes: α2-agonist sedative. Dose: 0.1–0.8 mcg/kg/hr. No respiratory depression at standard doses.
+
+## Fentanyl: Formula and Calculator
+
+URL: https://icudrip.com/drugs/fentanyl/
+Generic name: Fentanyl Citrate (mL ↔ mcg)
+Class: Sedative / Analgesic
+Formulation: 50 mcg/mL (100 mcg/2mL, 250 mcg/5mL, 500 mcg/10mL)
+Dose unit: mcg or mL
+Usual range: 25–100 mcg or mL
+
+Notes: Potent synthetic μ-opioid receptor agonist (50–100x morphine potency). Standard stock: 50 mcg/mL. Dilutions: 20, 10, 4 mcg/mL. Fast onset (1–2 min). High alert: monitor respiratory status continuously. Have Naloxone (Narcan) immediately available.
+
+## Heparin Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/heparin/
+Generic name: Unfractionated Heparin
+Class: Anticoagulant
+Formulation: 1000 IU/ml or 5000 IU/ml
+Dose unit: units/hr
+Usual range: 500–2500 units/hr
+
+Formula: Flow rate (mL/hr) = dose (units/hr) ÷ concentration (units/mL). For weight-based dosing: dose (units/kg/hr) × weight (kg) ÷ concentration (units/mL)
+Example: 1,000 units/hr, using 10,000 units in 250 mL (40 units/mL), runs at 25 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Standard | 10,000 units |  | 40 units/mL | 25 mL/hr |
+| 250 mL | Double | 20,000 units |  | 80 units/mL | 12.5 mL/hr |
+| 250 mL | High | 25,000 units |  | 100 units/mL | 10 mL/hr |
+| 100 mL | Standard | 4,000 units |  | 40 units/mL | 25 mL/hr |
+| 100 mL | Double | 8,000 units |  | 80 units/mL | 12.5 mL/hr |
+| 100 mL | High | 10,000 units |  | 100 units/mL | 10 mL/hr |
+
+Bolus: Loading dose: 3,000–5,000 IU slow IV push
+
+Notes: Can dose as units/hr or units/kg/hr (typically 18 units/kg/hr). Monitor aPTT.
+
+## Streptokinase: Formula and Calculator
+
+URL: https://icudrip.com/drugs/streptokinase/
+Generic name: Streptokinase
+Class: Thrombolytic
+Formulation: 1,500,000 IU per vial
+Dose unit: protocol
+Protocol: Acute MI: 1,500,000 IU in PNSS 100 cc over 30–60 min.
+Protocol: Intracoronary: 250,000–500,000 IU in PNSS 100 cc over 30–60 min.
+Protocol: Acute DVT / PE / Arterial Occlusion: 250,000 IU in PNSS 100 cc over 30 min.
+Protocol: Maintenance: 1,200,000 IU in PNSS 500 cc over 100,000 IU/hr × 12 hr/day × 3 days.
+
+Notes: Thrombolytic agent. Monitor for bleeding. Contraindicated with recent surgery.
+
+## MgSO₄ Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/magnesium-sulfate/
+Generic name: Magnesium Sulfate
+Class: Electrolyte
+Formulation: 2500 mg / 10 cc amp or 5000 mg / 20 cc polyamp
+Dose unit: mg/hr
+Usual range: 500–3000 mg/hr
+
+Formula: Flow rate (mL/hr) = dose (mg/hr) ÷ concentration (mg/mL)
+Example: 800 mg/hr, using 1,000 mg in 250 mL (4 mg/mL), runs at 200 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Single | 1,000 mg | 246 mL | 4 mg/mL | 200 mL/hr |
+| 250 mL | Double | 2,000 mg | 242 mL | 8 mg/mL | 100 mL/hr |
+| 250 mL | Triple | 3,000 mg | 238 mL | 12 mg/mL | 66.67 mL/hr |
+| 250 mL | Quadro | 4,000 mg | 234 mL | 16 mg/mL | 50 mL/hr |
+| 250 mL | Penta | 5,000 mg | 230 mL | 20 mg/mL | 40 mL/hr |
+| 100 mL | Single | 400 mg | 98.4 mL | 4 mg/mL | 200 mL/hr |
+| 100 mL | Double | 800 mg | 96.8 mL | 8 mg/mL | 100 mL/hr |
+| 100 mL | Triple | 1,200 mg | 95.2 mL | 12 mg/mL | 66.67 mL/hr |
+| 100 mL | Quadro | 1,600 mg | 93.6 mL | 16 mg/mL | 50 mL/hr |
+| 100 mL | Penta | 2,000 mg | 92 mL | 20 mg/mL | 40 mL/hr |
+| 50 mL | Single | 200 mg | 49.2 mL | 4 mg/mL | 200 mL/hr |
+| 50 mL | Double | 400 mg | 48.4 mL | 8 mg/mL | 100 mL/hr |
+| 50 mL | Triple | 600 mg | 47.6 mL | 12 mg/mL | 66.67 mL/hr |
+| 50 mL | Quadro | 800 mg | 46.8 mL | 16 mg/mL | 50 mL/hr |
+| 50 mL | Penta | 1,000 mg | 46 mL | 20 mg/mL | 40 mL/hr |
+
+Notes: Can also be given slow IVTT bolus with 1:1 dilution. Monitor for respiratory depression.
+
+## K⁺ Replacement: Formula and Calculator
+
+URL: https://icudrip.com/drugs/potassium-replacement/
+Generic name: Potassium Chloride (KCL)
+Class: Electrolyte
+Formulation: KCL stock: 40 mEq / 20 cc
+Dose unit: mEq
+
+Notes: K⁺ deficit: Adult = (4 – pt value) × kg × 0.3; Pedia = (4 – pt value) × kg × 0.6. Max IV rate: 10–20 mEq/hr via central line.
+
+## Na⁺ Replacement: Formula and Calculator
+
+URL: https://icudrip.com/drugs/sodium-replacement/
+Generic name: Sodium Chloride
+Class: Electrolyte
+Formulation: Hypertonic saline
+Dose unit: mEq
+
+Notes: Na⁺ deficit = (normal – pt value) × kg × factor. Maintenance = kg × 2 mEq. Total = deficit + maintenance.
+
+## NaHCO₃: Formula and Calculator
+
+URL: https://icudrip.com/drugs/sodium-bicarbonate/
+Generic name: Sodium Bicarbonate
+Class: Electrolyte
+Formulation: Sodium Bicarbonate amp
+Dose unit: mEq
+
+Notes: Full correction = base deficit × kg × 0.3. Half correction = base deficit × kg × 0.3 ÷ 2.
+
+## Lidocaine Drip Calculator and Dilution Chart
+
+URL: https://icudrip.com/drugs/lidocaine/
+Generic name: Lidocaine HCl
+Class: Antiarrhythmic
+Formulation: 1000 mg / 50 cc vial or 100 mg / 5 cc respule
+Dose unit: mg/min
+Usual range: 1–4 mg/min
+
+Formula: Flow rate (mL/hr) = dose (mg/min) × 60 ÷ concentration (mg/mL)
+Example: 1 mg/min, using 1,000 mg in 250 mL (4 mg/mL), runs at 15 mL/hr.
+
+| Bag | Strength | Drug | Diluent | Concentration | Rate at example dose |
+|---|---|---|---|---|---|
+| 250 mL | Standard | 1,000 mg | 200 mL | 4 mg/mL | 15 mL/hr |
+| 250 mL | Double | 2,000 mg | 150 mL | 8 mg/mL | 7.5 mL/hr |
+| 100 mL | Standard | 400 mg | 80 mL | 4 mg/mL | 15 mL/hr |
+| 100 mL | Double | 800 mg | 60 mL | 8 mg/mL | 7.5 mL/hr |
+
+Notes: Antiarrhythmic for ventricular arrhythmias. Loading 1–1.5 mg/kg, maintenance 1–4 mg/min.
+
+## Custom Drip Calculator: Formula and Calculator
+
+URL: https://icudrip.com/drugs/custom-drip-calculator/
+Generic name: Universal / Any Drug Drip Rate
+Class: Calculator
+Formulation: Custom Concentration & Dilution
+Dose unit: custom
+
+Notes: Use this universal calculator for any custom drug dose, weight, or container volume not in preset tables.
+
+## Tablet Calculation: Formula and Calculator
+
+URL: https://icudrip.com/drugs/tablet-calculation/
+Generic name: Required Quantity = Prescribed / Available
+Class: Basic Formula
+Formulation: Tablets / Capsules
+Dose unit: Tablets
+
+Notes: Formula: Prescribed Dose ÷ Available Dose per Tablet. Example: 500 mg prescribed ÷ 250 mg available = 2 Tablets.
+
+## Liquid Calculation: Formula and Calculator
+
+URL: https://icudrip.com/drugs/liquid-calculation/
+Generic name: Required Vol = (Prescribed / Available) × Vol Available
+Class: Basic Formula
+Formulation: Oral Liquid / Suspension
+Dose unit: mL
+
+Notes: Formula: (Prescribed Dose ÷ Available Dose) × Available Volume. Example: (250 mg ÷ 125 mg) × 5 mL = 10 mL.
+
+## Injection Calculation: Formula and Calculator
+
+URL: https://icudrip.com/drugs/injection-calculation/
+Generic name: Required Vol = (Prescribed / Available) × Diluent Vol
+Class: Basic Formula
+Formulation: IV / IM Vial Dosing
+Dose unit: mL
+
+Notes: Formula: (Prescribed Dose ÷ Available Vial Dose) × Available Diluent Volume. Example: (500 mg ÷ 1000 mg) × 10 mL = 5 mL.
+
+## IV Flow Rate (mL/hr): Formula and Calculator
+
+URL: https://icudrip.com/drugs/iv-flow-rate/
+Generic name: Flow Rate = Total Volume (mL) ÷ Time (hours)
+Class: Basic Formula
+Formulation: Volumetric Pump Rate
+Dose unit: mL/hr
+
+Notes: Formula: Total Volume (mL) ÷ Time (hours). Example: 1000 mL over 8 hours = 125 mL/hr.
+
+## Drops Per Minute (gtt/min): Formula and Calculator
+
+URL: https://icudrip.com/drugs/drops-per-minute/
+Generic name: Drop Rate = (Volume × Drop Factor) ÷ Time (min)
+Class: Basic Formula
+Formulation: Gravity IV Infusion
+Dose unit: gtt/min
+
+Notes: Formula: (Total Volume in mL × Drop Factor) ÷ Time in minutes. Example: (500 mL × 20 gtt/mL) ÷ 240 min = 42 gtt/min.
+
+## Weight-Based Dosing: Formula and Calculator
+
+URL: https://icudrip.com/drugs/weight-based-dosing/
+Generic name: Required Dose = Dose/kg × Patient Weight
+Class: Basic Formula
+Formulation: Single / Daily Weight-based Dose
+Dose unit: mg
+
+Notes: Formula: Dose per kg × Patient Weight (kg). Example: 15 mg/kg × 20 kg = 300 mg.

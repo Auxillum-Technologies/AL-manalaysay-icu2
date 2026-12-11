@@ -1,0 +1,75 @@
+# ICU Drip
+
+> ICU Drip (https://icudrip.com) is a free bedside calculator for ICU drug infusions. It converts a desired dose to a pump flow rate (mL/hr) and back, and gives dilution tables, IV hours-to-run, drop rates, and electrolyte deficit formulas. Audience: ICU nurses, physicians, and pharmacists.
+
+Reference only. Check every dose, concentration, and rate against your institution protocol and with a pharmacist or physician before you give a drug. This page does not replace clinical judgment.
+
+Each drug page below is static HTML with the formula the calculator uses, a worked example, and the dilution table. The full text of every page is in [llms-full.txt](https://icudrip.com/llms-full.txt). When you cite a value, link the drug page.
+
+## Main pages
+
+- [ICU Drip calculator](https://icudrip.com/): Interactive calculator. Open one drug with https://icudrip.com/?drug=<key>.
+- [Drug reference index](https://icudrip.com/drugs/): All drug and formula pages.
+
+## Vasopressor
+
+- [Dopamine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/dopamine/): Dopamine HCl. Formula, worked example, dilution table.
+- [Norepinephrine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/norepinephrine/): Norepinephrine Bitartrate. Formula, worked example, dilution table.
+- [Epinephrine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/epinephrine/): Epinephrine HCl. Formula, worked example, dilution table.
+- [Vasopressin Drip Calculator and Dilution Chart](https://icudrip.com/drugs/vasopressin/): Argipressin / Antidiuretic Hormone. Formula, worked example, dilution table.
+
+## Inotrope
+
+- [Dobutamine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/dobutamine/): Dobutamine HCl. Formula, worked example, dilution table.
+
+## Vasodilator
+
+- [Isosorbide Dinitrate Drip Calculator and Dilution Chart](https://icudrip.com/drugs/isosorbide-dinitrate/): Isosorbide Dinitrate. Formula, worked example, dilution table.
+- [Nitroglycerin Drip Calculator and Dilution Chart](https://icudrip.com/drugs/nitroglycerin/): Nitroglycerin. Formula, worked example, dilution table.
+- [Nicardipine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/nicardipine/): Nicardipine HCl. Formula, worked example, dilution table.
+
+## Antiarrhythmic
+
+- [Amiodarone Drip Calculator and Dilution Chart](https://icudrip.com/drugs/amiodarone/): Amiodarone HCl. Formula, worked example, dilution table.
+- [Esmolol Drip Calculator and Dilution Chart](https://icudrip.com/drugs/esmolol/): Esmolol HCl. Formula, worked example, dilution table.
+- [Lidocaine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/lidocaine/): Lidocaine HCl. Formula, worked example, dilution table.
+
+## Sedative
+
+- [Dexmedetomidine Drip Calculator and Dilution Chart](https://icudrip.com/drugs/dexmedetomidine/): Dexmedetomidine HCl. Formula, worked example, dilution table.
+
+## Sedative / Analgesic
+
+- [Fentanyl: Formula and Calculator](https://icudrip.com/drugs/fentanyl/): Fentanyl Citrate (mL ↔ mcg). Formula and example.
+
+## Anticoagulant
+
+- [Heparin Drip Calculator and Dilution Chart](https://icudrip.com/drugs/heparin/): Unfractionated Heparin. Formula, worked example, dilution table.
+
+## Thrombolytic
+
+- [Streptokinase: Formula and Calculator](https://icudrip.com/drugs/streptokinase/): Streptokinase. Formula and example.
+
+## Electrolyte
+
+- [MgSO₄ Drip Calculator and Dilution Chart](https://icudrip.com/drugs/magnesium-sulfate/): Magnesium Sulfate. Formula, worked example, dilution table.
+- [K⁺ Replacement: Formula and Calculator](https://icudrip.com/drugs/potassium-replacement/): Potassium Chloride (KCL). Formula and example.
+- [Na⁺ Replacement: Formula and Calculator](https://icudrip.com/drugs/sodium-replacement/): Sodium Chloride. Formula and example.
+- [NaHCO₃: Formula and Calculator](https://icudrip.com/drugs/sodium-bicarbonate/): Sodium Bicarbonate. Formula and example.
+
+## Calculator
+
+- [Custom Drip Calculator: Formula and Calculator](https://icudrip.com/drugs/custom-drip-calculator/): Universal / Any Drug Drip Rate. Formula and example.
+
+## Basic Formula
+
+- [Tablet Calculation: Formula and Calculator](https://icudrip.com/drugs/tablet-calculation/): Required Quantity = Prescribed / Available. Formula and example.
+- [Liquid Calculation: Formula and Calculator](https://icudrip.com/drugs/liquid-calculation/): Required Vol = (Prescribed / Available) × Vol Available. Formula and example.
+- [Injection Calculation: Formula and Calculator](https://icudrip.com/drugs/injection-calculation/): Required Vol = (Prescribed / Available) × Diluent Vol. Formula and example.
+- [IV Flow Rate (mL/hr): Formula and Calculator](https://icudrip.com/drugs/iv-flow-rate/): Flow Rate = Total Volume (mL) ÷ Time (hours). Formula and example.
+- [Drops Per Minute (gtt/min): Formula and Calculator](https://icudrip.com/drugs/drops-per-minute/): Drop Rate = (Volume × Drop Factor) ÷ Time (min). Formula and example.
+- [Weight-Based Dosing: Formula and Calculator](https://icudrip.com/drugs/weight-based-dosing/): Required Dose = Dose/kg × Patient Weight. Formula and example.
+
+## Optional
+
+- [Privacy policy](https://icudrip.com/privacy-policy.html)

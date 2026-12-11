@@ -88,14 +88,6 @@
           "@type": "Audience",
           "audienceType": "Nurses, Critical Care Clinicians, ICU Staff, Pharmacists"
         },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "ratingCount": "148",
-          "reviewCount": "148",
-          "bestRating": "5",
-          "worstRating": "1"
-        },
         "publisher": { "@id": "https://icudrip.com/#organization" }
       },
       {
@@ -479,11 +471,6 @@
   <!-- ════════ Interactive Clinical Rating & Review Section ════════ -->
   <section class="rating-widget-section">
     <div class="rating-card">
-      <div class="rating-badge">
-        <span class="rating-score">4.9</span>
-        <div class="rating-stars-static">⭐⭐⭐⭐⭐</div>
-        <span class="rating-count">(148 Bedside Nurse &amp; Clinician Reviews)</span>
-      </div>
       <div class="rating-interactive-box" id="ratingBox">
         <h4 class="rating-title">Rate this Clinical ICU Tool</h4>
         <p class="rating-subtitle">Help fellow nurses and doctors by rating your bedside experience</p>
@@ -503,6 +490,10 @@
   <footer style="text-align:center; padding: 24px 20px 40px; font-size: 0.72rem; color: var(--gray-400); line-height: 1.5;">
     <strong>⚠️ Clinical Disclaimer:</strong> This calculator is a reference tool only.
     Always verify calculations independently. Not a substitute for clinical judgment.
+    <nav aria-label="Reference" style="margin-top: 10px;">
+      <a href="/drugs/" style="color: inherit;">Drug reference and formulas</a> ·
+      <a href="/privacy-policy.html" style="color: inherit;">Privacy policy</a>
+    </nav>
   </footer>
 
   <!-- ════════ Liability Disclaimer Modal (must accept before use) ════════ -->
@@ -582,7 +573,7 @@
   </div>
 
   <script src="iv-end-time.js?v=2"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   <script src="chatbot.js?v=5"></script>
 </body>
 </html>
