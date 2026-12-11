@@ -4,6 +4,7 @@
 
 Gemini uses the same MCP endpoint as ChatGPT: `https://icudrip.com/api/mcp` after deployment.
 The transport, the three read-only tools, and the limits of the arithmetic tool are described in [the ChatGPT guide](chatgpt-integration.md#implemented-connection).
+The arithmetic tool does not select a medication dose or validate a clinical prescription.
 Do not send patient identifiers, clinical histories, or other protected health information.
 
 ## Origin header
