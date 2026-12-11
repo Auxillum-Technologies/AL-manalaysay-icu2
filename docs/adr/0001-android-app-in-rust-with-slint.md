@@ -56,8 +56,8 @@ The section "Differences from the website" in `android/README.md` has the same l
 - The arrows "→" and "↔" become "->" and "<->".
 - Quick Reference shows the basic formulas as cards, without the table header.
 - The tablet dosing table divides the dose by the tablet strength in mg.
-- While a weight or dose field holds "0", "0." or "0.0", the app shows no result and no message.
-  Every negative weight or dose shows a message and no result.
+- While a weight or dose field holds a partial zero (only "0" and at most one ".", for example "0.", ".0", or "00"), the app shows no result and no message.
+  Every other weight or dose of 0 or less, for example "-1" or "-0", shows a message and no result.
 - The Fentanyl syringe recommendation is the smallest standard syringe that holds the volume.
 - The Vasopressin custom mix field says "units", not "mg".
 - When the user clears the custom mix amount, the dose warning and the range marker go away.

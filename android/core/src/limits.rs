@@ -7,9 +7,10 @@
 //!
 //! Weight and dose above 0 (review finding F12, as the spike core did): the calculator
 //! reads a weight or a dose of 0 or less as empty, so it shows no result. A negative value
-//! also shows a message after its field. "0", "0." and "0.0" show no message, because the
-//! user may still be typing a value below 1. The website computes a normal-looking rate
-//! from a negative weight and a negative dose.
+//! also shows a message after its field. A partial zero (only "0" and at most one ".",
+//! for example "0.", ".0" or "00") shows no message, because the user may still be typing
+//! a value below 1. The website computes a normal-looking rate from a negative weight and
+//! a negative dose.
 
 use crate::js;
 use crate::session::Session;
@@ -55,16 +56,13 @@ pub fn not_positive(id: &str, value: &str) -> Option<&'static str> {
     (v <= 0.0).then_some(*text)
 }
 
-/// `true` for "0", "0." and "0.0...": the user may still be typing a value below 1, so
-/// the field shows no message yet. The calculator still shows no result.
+/// `true` for a partial zero: text of only "0" and at most one ".", with at least one
+/// character ("0", "0.", ".0", "00"). The user may still be typing a value below 1, so the
+/// field shows no message yet. The calculator still shows no result.
 fn is_partial_zero(value: &str) -> bool {
-    match value.strip_prefix('0') {
-        Some("") => true,
-        Some(rest) => rest
-            .strip_prefix('.')
-            .is_some_and(|zeros| zeros.bytes().all(|c| c == b'0')),
-        None => false,
-    }
+    !value.is_empty()
+        && value.bytes().all(|c| c == b'0' || c == b'.')
+        && value.bytes().filter(|&c| c == b'.').count() <= 1
 }
 
 /// `true` for a line that only the app shows: the weight warning and the messages for a
@@ -209,8 +207,46 @@ mod tests {
     }
 
     #[test]
+    fn partial_zero_rule_for_each_typed_dose() {
+        // Firstmate decision O2 (review gate 4): a partial zero shows no result and no
+        // message; ".05" gives a result; "-0" and "-1" give the message and no result;
+        // "0.0.1" is not a number, so the field is empty. Norepinephrine, 40 kg,
+        // 80 mcg/mL: 0.05 x 40 x 60 / 80 = 1.5 mL/hr.
+        for (typed, message, result) in [
+            ("0", false, false),
+            ("0.", false, false),
+            ("0.0", false, false),
+            (".", false, false),
+            (".0", false, false),
+            (".00", false, false),
+            ("00", false, false),
+            (".05", false, true),
+            ("-0", true, false),
+            ("0.0.1", false, false),
+            ("-1", true, false),
+        ] {
+            let mut s = Session::new();
+            assert!(s.open("levophed"));
+            assert!(s.set_field("calcWeight", "40"));
+            assert!(s.set_field("calcDose", typed));
+            let l = page_lines(&s.page());
+            assert_eq!(
+                l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT),
+                message,
+                "{typed:?} message"
+            );
+            assert_eq!(danger(&s), message, "{typed:?} danger");
+            let rate = l.iter().position(|x| x == "Flow Rate");
+            assert_eq!(rate.is_some(), result, "{typed:?} result");
+            if let Some(i) = rate {
+                assert_eq!(l[i + 1].parse::<f64>(), Ok(1.5), "{typed:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_zero_weight_shows_no_result_and_no_message() {
-        for typed in ["0", "0.", "0.0"] {
+        for typed in ["0", "0.", "0.0", ".0", "00"] {
             let mut s = Session::new();
             assert!(s.open("dopamine"));
             assert!(s.set_field("calcWeight", typed));
