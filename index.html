@@ -261,11 +261,13 @@
     </div>
     <div class="calc-body" id="calcPanelContent"></div>
 
-    <!-- ════════ Floating Transparent Orange Back Button ════════ -->
-    <button class="calc-floating-back-btn" onclick="closeCalculator()" aria-label="Back to medications list" title="Back to medications list">
-      <span style="font-size: 1.1rem; font-weight: 900;">←</span>
-      <span style="font-size: 0.82rem; font-weight: 700; letter-spacing: 0.3px;">Back</span>
-    </button>
+    <!-- ════════ Back Button Footer (below the scroll area, so it never covers a result or a warning) ════════ -->
+    <div class="calc-panel-footer">
+      <button class="calc-floating-back-btn" onclick="closeCalculator()" aria-label="Back to medications list" title="Back to medications list">
+        <span style="font-size: 1.1rem; font-weight: 900;">←</span>
+        <span style="font-size: 0.82rem; font-weight: 700; letter-spacing: 0.3px;">Back</span>
+      </button>
+    </div>
   </div>
 
   <!-- ════════ Quick Reference Panel (Slide-in from left) ════════ -->
