@@ -161,4 +161,8 @@ The Gemini MCP test sends approximate Gemini client requests.
 It sends an `initialize` POST without an `Origin` header and a GET stream request that receives HTTP 405.
 It also confirms that an undocumented browser origin stays rejected.
 The Gemini CLI 0.67.0 connected to a local copy of this endpoint with `gemini mcp list`.
-Connections from Antigravity, the Gemini app, the Gemini API, Gemini Enterprise, and Gemini Team remain separate checks.
+On 2026-12-11, the Antigravity CLI 1.5.29 used a workspace `.agents/mcp_config.json` entry for a vercel.app alias of this endpoint.
+A free personal Google sign-in ran a headless `agy -p` prompt with the allow rule `mcp(icudrip/*)`.
+The model called `search` and `calculate_infusion` with the fictional values in Test example.
+It reported `levophed` and 5.25 mL/hr.
+Connections from the Antigravity app and IDE, the Gemini app, the Gemini API, Gemini Enterprise, and Gemini Team remain separate checks.
