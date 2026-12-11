@@ -754,6 +754,20 @@ function customDripUnitsMatch(drugUnit, doseUnit) {
   return (drugUnit === 'units') === doseUnit.startsWith('units');
 }
 
+// Custom Drip concentration per cc: mcg/cc for a mass amount, units/cc for a units amount.
+function customDripConcPerCc(amount, drugUnit, vol) {
+  const toBase = { g: 1000000, mg: 1000, mcg: 1, units: 1 }[drugUnit];
+  return (amount * toBase) / vol;
+}
+
+// Custom Drip amount per hour for one dose: mcg/hr for a mass dose unit, units/hr for a units dose unit.
+function customDripHourlyAmount(doseUnit, dose, weight) {
+  const toBase = doseUnit.startsWith('mg/') ? 1000 : 1;
+  const perKg = doseUnit.includes('/kg/') ? weight : 1;
+  const perMin = doseUnit.endsWith('/min') ? 60 : 1;
+  return dose * toBase * perKg * perMin;
+}
+
 // ── Calculation Engine ──
 function calculateDoseToRate(drug, dose, weight, concentration) {
   if (!dose || !concentration) return null;
@@ -4195,15 +4209,32 @@ function generateDosingTableData(drug) {
   }
 
   if (drug.formulaType === 'customDrip') {
-    const vol = parseFloat(state.presetCustomVol) || 250;
-    const amt = parseFloat(state.presetCustomAmt) || 100;
-    const concMcg = (amt * 1000) / vol;
-    const isWeight = state.customIsWeightBased !== false;
-    const doseUnit = state.customDoseUnit || (isWeight ? 'mcg/kg/min' : 'mg/hr');
+    const amount = parseFloat(state.customDrugAmount);
+    const vol = parseFloat(state.customTotalVol);
+    const drugUnit = state.customDrugUnit || 'mg';
+    const doseUnit = state.customDoseUnit || 'mcg/kg/min';
+    const missing = [];
+    if (!(amount > 0)) missing.push('amount');
+    if (!(vol > 0)) missing.push('volume');
+    if (missing.length) {
+      return { drug, concLabel: 'Custom Drip', weight: null, rows: [], message: customMixMissingText(missing, 'in the calculator first') };
+    }
+    if (!customDripUnitsMatch(drugUnit, doseUnit)) {
+      return { drug, concLabel: 'Custom Drip', weight: null, rows: [], message: `The drug amount (${drugUnit}) and the dose unit (${doseUnit}) do not match. Select a matching dose unit in the calculator first.` };
+    }
+    const isWeightBased = doseUnit.includes('/kg/');
+    const typedWeight = parseFloat(state.weight);
+    if (isWeightBased && !(typedWeight > 0)) {
+      return { drug, concLabel: 'Custom Drip', weight: null, rows: [], message: 'Enter the patient weight in the calculator first.' };
+    }
+    const tableWeight = isWeightBased ? typedWeight : null;
+    const concPerCc = customDripConcPerCc(amount, drugUnit, vol);
+    const baseUnit = drugUnit === 'units' ? 'units' : 'mcg';
 
     const rows = [];
     for (let d = 1; d <= 15; d++) {
-      const rateVal = isWeight ? (d * weight * 60) / concMcg : d / (amt / vol);
+      const hourly = customDripHourlyAmount(doseUnit, d, tableWeight);
+      const rateVal = hourly / concPerCc;
       rows.push({
         dose: d,
         doseFormatted: `${d} ${doseUnit}`,
@@ -4211,13 +4242,11 @@ function generateDosingTableData(drug) {
         rateFormatted: formatNumber(rateVal, 2),
         macroGttsFormatted: formatNumber((rateVal * 15) / 60, 2),
         microGttsFormatted: formatNumber(rateVal, 2),
-        hourlyDrugFormatted: isWeight ? `${formatNumber(d * weight * 60)} mcg/hr` : `${d} mg/hr`,
-        formulaProof: isWeight
-          ? `(${d} × ${weight} × 60) ÷ ${formatNumber(concMcg)} = ${formatNumber(rateVal, 2)} cc/hr`
-          : `${d} ÷ ${formatNumber(amt / vol, 2)} = ${formatNumber(rateVal, 2)} cc/hr`
+        hourlyDrugFormatted: `${formatNumber(hourly)} ${baseUnit}/hr`,
+        formulaProof: `${formatNumber(hourly)} ${baseUnit}/hr ÷ ${formatNumber(concPerCc)} ${baseUnit}/cc = ${formatNumber(rateVal, 2)} cc/hr`
       });
     }
-    return { drug, concLabel: `Custom (${amt} in ${vol} cc)`, weight, rows };
+    return { drug, concLabel: `Custom (${formatNumber(amount)} ${drugUnit} in ${formatNumber(vol)} cc = ${formatNumber(concPerCc)} ${baseUnit}/cc)`, weight: tableWeight, rows };
   }
 
   let conc = null;
@@ -5156,20 +5185,13 @@ function recalculateCustomDrip() {
     return;
   }
 
-  // Convert amount to mcg for internal calculation if mass, or keep units if units
-  let totalMcg;
-  if (unit === 'g') totalMcg = amount * 1000000;
-  else if (unit === 'mg') totalMcg = amount * 1000;
-  else if (unit === 'mcg') totalMcg = amount;
-  else if (unit === 'units') totalMcg = amount;
-
-  const concPerCc = totalMcg / vol; // mcg/mL or units/mL
+  const concPerCc = customDripConcPerCc(amount, unit, vol); // mcg/mL or units/mL
 
   if (concDisp) {
     if (unit === 'units') {
       concDisp.textContent = `Concentration: ${formatNumber(concPerCc)} units/mL`;
     } else {
-      const concMg = (totalMcg / 1000) / vol;
+      const concMg = concPerCc / 1000;
       concDisp.textContent = `Concentration: ${formatNumber(concPerCc)} mcg/mL (${formatNumber(concMg, 3)} mg/mL)`;
     }
   }
@@ -5190,17 +5212,7 @@ function recalculateCustomDrip() {
     if (isNaN(dose) || dose <= 0) { if (resultEl) resultEl.innerHTML = ''; return; }
     if (isWeightBased && (isNaN(weight) || weight <= 0)) { if (resultEl) resultEl.innerHTML = ''; return; }
 
-    let requiredMcgPerHr = 0;
-    if (doseUnit === 'mcg/kg/min') requiredMcgPerHr = dose * weight * 60;
-    else if (doseUnit === 'mcg/kg/hr') requiredMcgPerHr = dose * weight;
-    else if (doseUnit === 'mg/kg/min') requiredMcgPerHr = dose * 1000 * weight * 60;
-    else if (doseUnit === 'mg/kg/hr') requiredMcgPerHr = dose * 1000 * weight;
-    else if (doseUnit === 'mcg/min') requiredMcgPerHr = dose * 60;
-    else if (doseUnit === 'mcg/hr') requiredMcgPerHr = dose;
-    else if (doseUnit === 'mg/min') requiredMcgPerHr = dose * 1000 * 60;
-    else if (doseUnit === 'mg/hr') requiredMcgPerHr = dose * 1000;
-    else if (doseUnit === 'units/hr') requiredMcgPerHr = dose;
-    else if (doseUnit === 'units/kg/hr') requiredMcgPerHr = dose * weight;
+    const requiredMcgPerHr = customDripHourlyAmount(doseUnit, dose, weight);
 
     const calcRate = requiredMcgPerHr / concPerCc;
     const gtts15 = (calcRate * 15) / 60;
@@ -5232,18 +5244,7 @@ function recalculateCustomDrip() {
     if (isWeightBased && (isNaN(weight) || weight <= 0)) { if (resultEl) resultEl.innerHTML = ''; return; }
 
     const deliveredMcgPerHr = rate * concPerCc;
-    let deliveredDose = 0;
-
-    if (doseUnit === 'mcg/kg/min') deliveredDose = deliveredMcgPerHr / (weight * 60);
-    else if (doseUnit === 'mcg/kg/hr') deliveredDose = deliveredMcgPerHr / weight;
-    else if (doseUnit === 'mg/kg/min') deliveredDose = (deliveredMcgPerHr / 1000) / (weight * 60);
-    else if (doseUnit === 'mg/kg/hr') deliveredDose = (deliveredMcgPerHr / 1000) / weight;
-    else if (doseUnit === 'mcg/min') deliveredDose = deliveredMcgPerHr / 60;
-    else if (doseUnit === 'mcg/hr') deliveredDose = deliveredMcgPerHr;
-    else if (doseUnit === 'mg/min') deliveredDose = (deliveredMcgPerHr / 1000) / 60;
-    else if (doseUnit === 'mg/hr') deliveredDose = deliveredMcgPerHr / 1000;
-    else if (doseUnit === 'units/hr') deliveredDose = deliveredMcgPerHr;
-    else if (doseUnit === 'units/kg/hr') deliveredDose = deliveredMcgPerHr / weight;
+    const deliveredDose = deliveredMcgPerHr / customDripHourlyAmount(doseUnit, 1, weight);
 
     resultEl.innerHTML = `
       <div class="result-card">

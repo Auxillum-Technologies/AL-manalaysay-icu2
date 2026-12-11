@@ -208,6 +208,45 @@ test('F4: Custom Drip refuses a mass drug with a units dose', () => {
   assert.match(t.el('calcResult').innerHTML, /do not match/i);
 });
 
+test('F2/F4: Custom Drip dosing table uses the Custom Drip mix of the calculator', () => {
+  const t = loadApp();
+  open(t, 'customDrip');
+  type(t, { customDrugAmount: '400', customDrugUnit: 'mg', customTotalVol: '250', customDoseUnit: 'mcg/kg/min', weight: '70', dose: '5' });
+  // 400 mg in 250 mL = 1,600 mcg/mL. 5 x 70 x 60 / 1,600 = 13.125 cc/hr.
+  const expected = (5 * 70 * 60) / 1600;
+  nearScreen(shownValue(t.el), expected);
+  near(rowFor(table(t), 5).rate, expected);
+});
+
+test('F2/F4: Custom Drip dosing table uses units math for a units drug', () => {
+  const t = loadApp();
+  open(t, 'customDrip');
+  type(t, { customDrugAmount: '25000', customDrugUnit: 'units', customTotalVol: '250', customDoseUnit: 'units/kg/hr', weight: '70', dose: '18' });
+  // 25,000 units in 250 mL = 100 units/mL. 12 x 70 / 100 = 8.4 cc/hr.
+  near(rowFor(table(t), 12).rate, (12 * 70) / 100);
+  type(t, { customDoseUnit: 'units/hr' });
+  // 10 / 100 = 0.1 cc/hr.
+  near(rowFor(table(t), 10).rate, 10 / 100);
+});
+
+test('F4/F33: Custom Drip dosing table gives a message and no rows on a unit mismatch or a blank volume', () => {
+  const t = loadApp();
+  open(t, 'customDrip');
+  type(t, { customDrugAmount: '25000', customDrugUnit: 'units', customTotalVol: '250', customDoseUnit: 'mcg/kg/min', weight: '70' });
+  let data = table(t);
+  assert.equal(data.rows.length, 0);
+  assert.match(data.message, /do not match/i);
+
+  type(t, { customDrugAmount: '400', customDrugUnit: 'mg', customTotalVol: '' });
+  data = table(t);
+  assert.equal(data.rows.length, 0);
+  assert.match(data.message, /solution volume/);
+  t.app.openDosingTable();
+  assert.ok(t.el('dosingTableOverlay').classList.contains('open'));
+  assert.match(t.el('dosingTableBody').innerHTML, /solution volume/);
+  assert.doesNotMatch(t.el('dosingTableBody').innerHTML, /<table/);
+});
+
 // ── F5: heparin and vasopressin dosing tables with a custom mix ──
 
 test('F5: heparin custom mix dosing table uses units/cc', () => {
