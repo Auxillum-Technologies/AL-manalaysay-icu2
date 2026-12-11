@@ -70,6 +70,7 @@ The script does these steps:
 3. It prints the paths and sizes of the outputs:
    - `platform/app/build/outputs/bundle/release/app-release.aab`, for the Google Play internal testing track.
    - `platform/app/build/outputs/apk/release/app-release.apk`, to install with `adb install`.
+     Without a signing key, Gradle names this file `app-release-unsigned.apk`.
 
 The package is `com.almanalaysay.icudripcalculator`, version name 0.1, version code 2.
 
@@ -99,8 +100,12 @@ Keep the keystore outside the repository.
 Do not put the passwords in a file in the repository.
 When `ICUDRIP_KEYSTORE` is not set, the build makes unsigned outputs.
 Google Play does not accept an unsigned App Bundle.
+Android does not install an unsigned APK.
+For emulator checks, sign with a test key that you make with `keytool -genkeypair` outside the repository.
 
 ## Emulator checks
+
+Install a signed APK (see Signing):
 
 ```sh
 android/scripts/emulator.sh create                # once: AVDs icudrip35 and icudrip26
@@ -121,3 +126,18 @@ The adb server uses port 5137, so it does not touch another adb server on the co
 - The app does not use a drop-down list or a popup window.
   On Slint 1.19.1, the Back key closes the app when a popup window is open.
   The app uses buttons and an in-window date and time editor instead.
+
+## Differences from the website
+
+The app shows the same results as the website, with these deliberate differences.
+
+- Every input resets when a calculator opens.
+  The parity fixtures record this difference, and a test fails if the reset is not visible on the page.
+  The website keeps the Custom Drip drug amount, drug unit, total volume, and dose unit, the heparin mode, and the Fentanyl concentration from the last calculator.
+  The app clears them, so no typed value or unit carries over to the next drug (captain decision O2, 2026-12-11).
+  A kept mcg or mg unit can cause a 1000x dose error.
+- The app writes the arrow "→" as "to" and the two-way arrow "↔" as "/".
+  Roboto, the Android system font, has no arrow glyphs, and Android 8 shows an empty box for them.
+
+A number with a comma, for example "25,000", stays empty, as on the website.
+The app does not read the comma as a decimal point or as a thousands separator.
