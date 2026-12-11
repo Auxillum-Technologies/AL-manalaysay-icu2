@@ -1063,6 +1063,13 @@ function openCalculator(drugKey) {
   // Lab inputs start blank too: a K+ level must not become the Na+ level of the next panel.
   state.labValue = '';
   state.baseDeficit = '';
+  // Other shared inputs return to their defaults: a stale unit or patient type from the last panel can give a 1000x or 2x dose error.
+  // A Dose/Rate mode switch does not call openCalculator, so these values still survive a mode switch in the same panel.
+  state.ivStart = '';
+  state.ivCustomVolume = '';
+  state.ivDripSet = '15';
+  state.basicUnits = { prescribed: 'mg', available: 'mg', dosePerKg: 'mg', totalGiven: 'mg' };
+  state.patientType = 'adult';
 
   // Set default volume
   const volumes = getAvailableVolumes(drug);

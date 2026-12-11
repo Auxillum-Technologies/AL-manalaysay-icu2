@@ -148,3 +148,65 @@ test('N2 control: a K+ level typed in the K+ panel still gives a deficit in that
   assert.ok(showsResult(t), 'K+ 3.0 at 70 kg shows a deficit');
   assert.ok(shownValue(t.el) > 0, 'K+ 3.0 at 70 kg gives a positive deficit');
 });
+
+// ── N2 (decision O1): no shared input value from another panel may appear ──
+// Expected values are the app's documented starting defaults: blank start time and bag volume,
+// a 15 gtt/mL drip set, mg unit selects and the Adult patient type.
+
+// The option marked selected inside the <select id="..."> of the open panel.
+function selectedOption(t, id) {
+  const m = new RegExp(`id="${id}"[\\s\\S]*?</select>`).exec(t.el('calcPanelContent').innerHTML);
+  assert.ok(m, `panel shows the ${id} select`);
+  const opt = /<option value="([^"]*)"\s*selected/.exec(m[0]);
+  return opt ? opt[1] : null;
+}
+
+test('N2: an IV start time and bag volume typed for Dopamine do not appear in Dobutamine', () => {
+  const t = loadApp();
+  t.app.openCalculator('dopamine');
+  Object.assign(t.state, { ivStart: '2026-12-11T08:00', ivCustomVolume: '150' });
+  t.app.renderCalculatorPanel(t.DRUGS.dopamine);
+  assert.equal(inputValue(t, 'ivStart'), '2026-12-11T08:00');
+  t.app.closeCalculator();
+  t.app.openCalculator('dobutamine');
+  assert.equal(inputValue(t, 'ivStart'), '');
+  assert.equal(inputValue(t, 'ivCustomVolume'), '');
+});
+
+test('N2: a 60 gtt/mL drip set picked for Dopamine does not carry into Dobutamine (default 15 gtt/mL)', () => {
+  const t = loadApp();
+  t.app.openCalculator('dopamine');
+  t.state.ivDripSet = '60';
+  t.app.closeCalculator();
+  t.app.openCalculator('dobutamine');
+  assert.equal(selectedOption(t, 'ivDripSet'), '15');
+});
+
+test('N2: g units picked in Injection Calculation do not carry into Liquid Calculation (default mg)', () => {
+  const t = loadApp();
+  t.app.openCalculator('injectionCalc');
+  t.app.setBasicUnit('prescribed', 'g');
+  t.app.setBasicUnit('available', 'g');
+  t.app.closeCalculator();
+  t.app.openCalculator('liquidCalc');
+  assert.equal(selectedOption(t, 'basicPrescribedUnit'), 'mg');
+  assert.equal(selectedOption(t, 'basicAvailableUnit'), 'mg');
+});
+
+test('N2: Pediatric picked in K+ Replacement does not carry into Na+ Replacement (default Adult)', () => {
+  const t = loadApp();
+  t.app.openCalculator('potassium');
+  t.app.setPatientType('pedia');
+  t.app.closeCalculator();
+  t.app.openCalculator('sodium');
+  assert.match(t.el('calcPanelContent').innerHTML, /class="vol-btn active"\s*onclick="setPatientType\('adult'\)"/);
+  assert.doesNotMatch(t.el('calcPanelContent').innerHTML, /class="vol-btn active"\s*onclick="setPatientType\('pedia'\)"/);
+});
+
+test('N2 control: an IV start time survives a Dose/Rate mode switch in the same panel', () => {
+  const t = loadApp();
+  t.app.openCalculator('dopamine');
+  t.state.ivStart = '2026-12-11T08:00';
+  t.app.setCalcMode('rateToDose');
+  assert.equal(inputValue(t, 'ivStart'), '2026-12-11T08:00');
+});
