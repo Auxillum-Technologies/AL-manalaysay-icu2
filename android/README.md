@@ -136,8 +136,11 @@ The app shows the same results as the website, with these deliberate differences
   The website keeps the Custom Drip drug amount, drug unit, total volume, and dose unit, the heparin mode, and the Fentanyl concentration from the last calculator.
   The app clears them, so no typed value or unit carries over to the next drug (captain decision O2, 2026-12-11).
   A kept mcg or mg unit can cause a 1000x dose error.
-- The app writes the arrow "→" as "to" and the two-way arrow "↔" as "/".
+- The app writes the arrow "→" as "->" and the two-way arrow "↔" as "<->".
   Roboto, the Android system font, has no arrow glyphs, and Android 8 shows an empty box for them.
+  The arrows keep their meaning, for example the steps in the Amiodarone note.
+- Quick Reference shows the basic formulas as cards with an "Open" button.
+  The website shows them in a table, so the app does not show the table header "Formula | Core Equation | Launch".
 
 A number with a comma, for example "25,000", stays empty, as on the website.
 The app does not read the comma as a decimal point or as a thousands separator.

@@ -10,11 +10,12 @@ use slint::{Model, ModelRc, SharedString, VecModel};
 use crate::{UiBlock, UiCells, UiChoice, UiChoiceRow, UiPair, UiStep};
 
 /// Text for the screen: the icons (emoji) are left out, because the app shows tone colours,
-/// and the arrows are written as words.
+/// and the arrows are written in ASCII.
 pub fn display(s: &str) -> String {
     // Roboto has no arrow glyphs, and Android 8 finds no fallback font for them: write the
-    // arrows as words. The whitespace join below removes the extra spaces.
-    let s = s.replace('\u{2192}', " to ").replace('\u{2194}', " / ");
+    // arrows in ASCII. An arrow keeps its meaning: in the drug notes it means "then", so a word
+    // such as "to" would change a dilution or a dosing sequence.
+    let s = s.replace('\u{2192}', "->").replace('\u{2194}', "<->");
     let out: String = s
         .chars()
         .filter(|&c| {
@@ -349,15 +350,29 @@ mod tests {
                 for u in blocks(&s.page(), &HashMap::new()) {
                     shown.extend(texts(&u));
                 }
+                // The dosing table screen and the result rows, with a weight typed.
+                s.set_field("calcWeight", "70");
+                if let Some(t) = icudrip_core::table::dosing_table(&s) {
+                    shown.push(display(&t.subtitle()));
+                    for row in icudrip_core::table::export_rows(&t) {
+                        shown.extend(row.iter().map(|c| display(c)));
+                    }
+                }
             }
         }
+        shown.push(display(icudrip_core::table::TITLE));
+        shown.push(display(icudrip_core::table::HEADING));
         for u in blocks(&icudrip_core::quickref::QuickRef::new().page(), &HashMap::new()) {
             shown.extend(texts(&u));
         }
         let bad: Vec<&String> = shown.iter().filter(|t| t.contains(NO_GLYPH)).collect();
         assert!(bad.is_empty(), "text with no Roboto glyph: {:?}", &bad[..bad.len().min(5)]);
-        // The arrow is read as "to", and the two-way arrow as "/".
-        assert_eq!(display("Dose \u{2192} Rate"), "Dose to Rate");
-        assert_eq!(display("Fentanyl Citrate (mL \u{2194} mcg)"), "Fentanyl Citrate (mL / mcg)");
+        // An arrow keeps its meaning. The Amiodarone note (website text) is a sequence of steps.
+        assert_eq!(display("Dose \u{2192} Rate"), "Dose -> Rate");
+        assert_eq!(display("Fentanyl Citrate (mL \u{2194} mcg)"), "Fentanyl Citrate (mL <-> mcg)");
+        assert_eq!(
+            display("Standard protocol: 150 mg bolus \u{2192} 1 mg/min \u{d7} 6 hrs \u{2192} 0.5 mg/min \u{d7} 18 hrs."),
+            "Standard protocol: 150 mg bolus -> 1 mg/min \u{d7} 6 hrs -> 0.5 mg/min \u{d7} 18 hrs."
+        );
     }
 }

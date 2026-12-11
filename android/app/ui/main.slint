@@ -162,7 +162,10 @@ export component MainWindow inherits Window {
 
     // Android 8 keeps the keyboard height after the keyboard closes and only moves its top to
     // the bottom edge, so the keyboard is open only when its top is above the bottom edge.
+    // In landscape, Android 8 reports the navigation bar at the side as a keyboard area of
+    // full height: a keyboard spans the window width, so a narrow area is not a keyboard.
     property <bool> keyboard-open: self.virtual-keyboard-size.height > 0
+        && self.virtual-keyboard-size.width > self.width / 2
         && self.virtual-keyboard-position.y < self.height - self.safe-area-insets.bottom - 1px;
     // Bottom of the area that the user can see: above the keyboard, or above the system bar.
     property <length> visible-bottom: keyboard-open ? self.virtual-keyboard-position.y : self.height - self.safe-area-insets.bottom;
