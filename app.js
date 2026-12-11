@@ -633,30 +633,45 @@ const CATEGORIES = [
 ];
 
 // ── State ──
+// Every calculator input with the value it has when a calculator opens. openCalculator resets all of them:
+// a weight, a mix or a unit typed for the last drug can belong to another patient or bag, and a stale
+// mcg or mg unit can give a 1000x dose error. Add each new calculator input here.
+function defaultInputs() {
+  return {
+    calcMode: 'doseToRate', // or 'rateToDose'
+    ivStart: '', // IV start date and time (datetime-local value), kept across mode switches
+    ivCustomVolume: '', // custom bag volume in mL for the hours-to-run table
+    ivDripSet: '15', // drop factor in gtt/mL: 15 and 20 are macro, 60 is micro
+    selectedVolume: '250cc', // default IVF volume key; openCalculator sets the first bag of the drug
+    selectedConc: 0,        // index into concentration array
+    weight: '',
+    dose: '',
+    rate: '',
+    presetCustomVol: '',
+    presetCustomAmt: '',
+    heparinMode: 'unitsPerHr', // or 'unitsPerKgPerHr'
+    patientType: 'adult',      // or 'pedia'
+    labValue: '',
+    baseDeficit: '',
+    fentanylConc: 50,
+    customDrugAmount: '',
+    customDrugUnit: 'mg',
+    customTotalVol: '',
+    customDoseUnit: 'mcg/kg/min',
+    basicUnits: {
+      prescribed: 'mg',
+      available: 'mg',
+      dosePerKg: 'mg',
+      totalGiven: 'mg'
+    },
+  };
+}
+
 const state = {
   selectedDrug: null,
   selectedCategory: 'all',
   searchQuery: '',
-  calcMode: 'doseToRate', // or 'rateToDose'
-  ivStart: '', // IV start date and time (datetime-local value), kept across mode switches
-  ivCustomVolume: '', // custom bag volume in mL for the hours-to-run table
-  ivDripSet: '15', // drop factor in gtt/mL: 15 and 20 are macro, 60 is micro
-  selectedVolume: '250cc', // default IVF volume key
-  selectedConc: 0,        // index into concentration array
-  weight: '',
-  dose: '',
-  rate: '',
-  heparinMode: 'unitsPerHr', // or 'unitsPerKgPerHr'
-  patientType: 'adult',      // or 'pedia'
-  labValue: '',
-  baseDeficit: '',
-  fentanylConc: 50,
-  basicUnits: {
-    prescribed: 'mg',
-    available: 'mg',
-    dosePerKg: 'mg',
-    totalGiven: 'mg'
-  },
+  ...defaultInputs(),
 };
 
 // ── Utility Functions ──
@@ -664,6 +679,78 @@ function formatNumber(n, decimals = 2) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   if (Number.isInteger(n) && decimals <= 2) return n.toString();
   return parseFloat(n.toFixed(decimals)).toString();
+}
+
+// ── Weight and dose field checks ──
+// A weight above 300 kg shows a warning and keeps the result. A weight or a dose of 0 or less shows a
+// message and no result: each calculator reads it as empty. A partial zero (only "0" and at most one ".",
+// such as "0", "0.", ".0" or "00") shows no message, because the user may still be typing a value below 1.
+const WEIGHT_WARNING_KG = 300;
+const WEIGHT_WARNING_TEXT = 'Weight is above 300 kg. Check that the patient weight is correct.';
+const WEIGHT_NOT_POSITIVE_TEXT = 'Weight must be more than 0 kg. Enter the patient weight.';
+const DOSE_NOT_POSITIVE_TEXT = 'Dose must be more than 0. Enter the dose.';
+
+// The checked fields by element id. calcWeight and calcDose keep their text in state; the others are read from the page.
+const CHECKED_FIELDS = {
+  calcWeight: { isWeight: true, text: () => state.weight },
+  basicWeight: { isWeight: true },
+  calcDose: { isWeight: false, text: () => state.dose },
+  fentanylDose: { isWeight: false },
+  basicPrescribedDose: { isWeight: false },
+  basicDosePerKg: { isWeight: false },
+  basicTotalGivenDose: { isWeight: false },
+};
+
+function isPartialZero(text) {
+  const s = String(text ?? '');
+  return s.length > 0 && /^[0.]+$/.test(s) && s.split('.').length <= 2;
+}
+
+// The number of a weight or dose text, or NaN when it is empty, not a number, or 0 or less.
+function positiveValue(text) {
+  const n = parseFloat(text);
+  return n > 0 ? n : NaN;
+}
+
+// The weight or dose text when it is more than 0, else ''. Use it where the code reads the text itself.
+function acceptedText(text) {
+  return positiveValue(text) > 0 ? String(text) : '';
+}
+
+function checkedFieldText(id) {
+  const field = CHECKED_FIELDS[id];
+  if (field.text) return String(field.text() ?? '');
+  return document.getElementById(id)?.value ?? '';
+}
+
+// The message for a checked field, or null: { type: 'danger' | 'warning', text }.
+function fieldMessage(id, text) {
+  const field = CHECKED_FIELDS[id];
+  const value = parseFloat(text);
+  if (value <= 0 && !isPartialZero(text)) {
+    return { type: 'danger', text: field.isWeight ? WEIGHT_NOT_POSITIVE_TEXT : DOSE_NOT_POSITIVE_TEXT };
+  }
+  if (field.isWeight && value > WEIGHT_WARNING_KG) return { type: 'warning', text: WEIGHT_WARNING_TEXT };
+  return null;
+}
+
+// The place for the message of a checked field, directly below its input.
+function fieldMessageSlot(id) {
+  return `<div id="${id}Message" class="field-message" aria-live="polite"></div>`;
+}
+
+function updateFieldMessages() {
+  for (const id of Object.keys(CHECKED_FIELDS)) {
+    const slot = document.getElementById(`${id}Message`);
+    if (!slot) continue;
+    const message = fieldMessage(id, checkedFieldText(id));
+    slot.innerHTML = message ? `
+      <div class="dose-warning ${message.type}">
+        <span class="dose-warning-icon">${message.type === 'danger' ? '🚨' : '⚠️'}</span>
+        <span>${message.text}</span>
+      </div>
+    ` : '';
+  }
 }
 
 function getConcentration(drug, volKey, concIndex) {
@@ -742,6 +829,12 @@ function resolveCustomMix(drug) {
       concNote: `Custom Mix: ${formatNumber(amt)} mg in ${formatNumber(vol)} cc = ${concText}`,
     },
   };
+}
+
+// The unit of the custom mix drug amount. resolveCustomMix reads a units-based drug amount as units and every other one as mg.
+function customAmountUnit(drug) {
+  if (drug.formulaType === 'heparin') return 'IU';
+  return isUnitsFormula(drug) ? 'units' : 'mg';
 }
 
 function customMixMissingText(missing, where = 'above') {
@@ -1053,23 +1146,10 @@ function openCalculator(drugKey) {
   showDisclaimer();
 
   state.selectedDrug = drugKey;
-  state.calcMode = 'doseToRate';
-  state.dose = '';
-  state.rate = '';
-  // Each drug starts blank: a weight or a custom mix typed for the last drug can belong to another patient or bag.
-  state.weight = '';
-  state.presetCustomVol = '';
-  state.presetCustomAmt = '';
-  // Lab inputs start blank too: a K+ level must not become the Na+ level of the next panel.
-  state.labValue = '';
-  state.baseDeficit = '';
-  // Other shared inputs return to their defaults: a stale unit or patient type from the last panel can give a 1000x or 2x dose error.
-  // A Dose/Rate mode switch does not call openCalculator, so these values still survive a mode switch in the same panel.
-  state.ivStart = '';
-  state.ivCustomVolume = '';
-  state.ivDripSet = '15';
-  state.basicUnits = { prescribed: 'mg', available: 'mg', dosePerKg: 'mg', totalGiven: 'mg' };
-  state.patientType = 'adult';
+  // Every input starts at its default (see defaultInputs): no typed value or picked unit carries over
+  // from the last drug or panel. A Dose/Rate mode switch does not call openCalculator, so the shared
+  // inputs still survive a mode switch in the same panel.
+  Object.assign(state, defaultInputs());
 
   // Set default volume
   const volumes = getAvailableVolumes(drug);
@@ -1371,6 +1451,7 @@ function renderFentanylPanel(drug) {
             <input type="number" class="input-field" id="fentanylDose" placeholder="e.g. 50" value="" step="any" min="0" inputmode="decimal">
             <span class="input-suffix">mcg</span>
           </div>
+          ${fieldMessageSlot('fentanylDose')}
           <div class="quick-presets-row">
             <span class="preset-label">Presets:</span>
             <button type="button" class="preset-chip-btn" onclick="setBasicInput('fentanylDose', 5)">5 mcg</button>
@@ -1442,6 +1523,7 @@ function renderBasicFormulaPanel(drug) {
                 <option value="g" ${presUnit === 'g' ? 'selected' : ''}>g</option>
               </select>
             </div>
+            ${fieldMessageSlot('basicPrescribedDose')}
             <div class="quick-presets-row">
               <span class="preset-label">Presets:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicPrescribedDose', 125)">125</button>
@@ -1542,6 +1624,7 @@ function renderBasicFormulaPanel(drug) {
                 <option value="g" ${presUnit === 'g' ? 'selected' : ''}>g</option>
               </select>
             </div>
+            ${fieldMessageSlot('basicPrescribedDose')}
             <div class="quick-presets-row">
               <span class="preset-label">Presets:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicPrescribedDose', 125)">125</button>
@@ -1660,6 +1743,7 @@ function renderBasicFormulaPanel(drug) {
                 <option value="g" ${presUnit === 'g' ? 'selected' : ''}>g</option>
               </select>
             </div>
+            ${fieldMessageSlot('basicPrescribedDose')}
             <div class="quick-presets-row">
               <span class="preset-label">Presets:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicPrescribedDose', 250)">250</button>
@@ -1996,6 +2080,7 @@ function renderBasicFormulaPanel(drug) {
                 <option value="g" ${dosePerKgUnit === 'g' ? 'selected' : ''}>g/kg</option>
               </select>
             </div>
+            ${fieldMessageSlot('basicDosePerKg')}
             <div class="quick-presets-row">
               <span class="preset-label">Dose/kg:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicDosePerKg', 5)">5</button>
@@ -2015,6 +2100,7 @@ function renderBasicFormulaPanel(drug) {
               <input type="number" class="input-field" id="basicWeight" placeholder="e.g. 70" value="${state.weight || ''}" step="any" min="0" inputmode="decimal">
               <span class="input-suffix">kg</span>
             </div>
+            ${fieldMessageSlot('basicWeight')}
             <div class="quick-presets-row">
               <span class="preset-label">Weight:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicWeight', 10)">10 kg</button>
@@ -2041,6 +2127,7 @@ function renderBasicFormulaPanel(drug) {
                 <option value="g" ${totalGivenUnit === 'g' ? 'selected' : ''}>g</option>
               </select>
             </div>
+            ${fieldMessageSlot('basicTotalGivenDose')}
             <div class="quick-presets-row">
               <span class="preset-label">Total Dose:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicTotalGivenDose', 100)">100</button>
@@ -2060,6 +2147,7 @@ function renderBasicFormulaPanel(drug) {
               <input type="number" class="input-field" id="basicWeight" placeholder="e.g. 70" value="${state.weight || ''}" step="any" min="0" inputmode="decimal">
               <span class="input-suffix">kg</span>
             </div>
+            ${fieldMessageSlot('basicWeight')}
             <div class="quick-presets-row">
               <span class="preset-label">Weight:</span>
               <button type="button" class="preset-chip-btn" onclick="setBasicInput('basicWeight', 10)">10 kg</button>
@@ -2142,6 +2230,7 @@ function renderStandardPanel(drug) {
                    value="${state.weight}" step="0.1" min="0" inputmode="decimal">
             <span class="input-suffix">kg</span>
           </div>
+          ${fieldMessageSlot('calcWeight')}
         </div>
       </div>
     `;
@@ -2230,8 +2319,8 @@ function renderStandardPanel(drug) {
             <div class="input-group" style="margin-bottom: 8px;">
               <div class="input-label"><span class="input-label-text">Total Drug Amount Added</span></div>
               <div class="input-wrapper">
-                <input type="number" class="input-field" id="presetCustomAmt" placeholder="e.g. 200" value="${state.presetCustomAmt || ''}" step="any" min="0" inputmode="decimal">
-                <span class="input-suffix">${drug.formulaType === 'heparin' ? 'IU' : drug.doseUnit.startsWith('mcg') ? 'mg' : 'mg'}</span>
+                <input type="number" class="input-field" id="presetCustomAmt" placeholder="e.g. 200" value="${state.presetCustomAmt || ''}" step="any" min="0" inputmode="decimal" aria-label="Total drug amount added, in ${customAmountUnit(drug)}">
+                <span class="input-suffix">${customAmountUnit(drug)}</span>
               </div>
             </div>
             <div id="presetCustomConcSummary" style="font-size: 0.8rem; font-weight: 700; color: var(--orange-700); margin-top: 4px;"></div>
@@ -2255,6 +2344,7 @@ function renderStandardPanel(drug) {
                    value="${state.dose}" step="any" min="0" inputmode="decimal">
             <span class="input-suffix">${doseUnit}</span>
           </div>
+          ${fieldMessageSlot('calcDose')}
         </div>
         <div id="doseWarning"></div>
         ${drug.doseRange ? `
@@ -2385,6 +2475,7 @@ function renderElectrolytePanel(drug) {
                  value="${state.weight}" step="0.1" min="0" inputmode="decimal">
           <span class="input-suffix">kg</span>
         </div>
+        ${fieldMessageSlot('calcWeight')}
       </div>
     </div>
   `;
@@ -2448,6 +2539,7 @@ function renderBicarbPanel(drug) {
                  value="${state.weight}" step="0.1" min="0" inputmode="decimal">
           <span class="input-suffix">kg</span>
         </div>
+        ${fieldMessageSlot('calcWeight')}
       </div>
     </div>
     <div class="calc-section">
@@ -2546,6 +2638,7 @@ function renderCustomDripPanel(drug) {
                  value="${state.weight || ''}" step="0.1" min="0" inputmode="decimal">
           <span class="input-suffix">kg</span>
         </div>
+        ${fieldMessageSlot('calcWeight')}
       </div>
     </div>
 
@@ -2560,6 +2653,7 @@ function renderCustomDripPanel(drug) {
                    value="${state.dose || ''}" step="any" min="0" inputmode="decimal">
             <span class="input-suffix" id="customDoseUnitSuffix">${state.customDoseUnit}</span>
           </div>
+          ${fieldMessageSlot('calcDose')}
         </div>
       ` : `
         <div class="input-group">
@@ -2691,6 +2785,16 @@ function attachCalcListeners(drug) {
   recalc();
 }
 
+// Standard syringe sizes in mL, smallest first.
+const SYRINGE_SIZES_ML = [1, 3, 5, 10, 20, 30, 50, 60];
+
+// The smallest standard syringe that holds vol mL.
+function syringeFor(vol) {
+  const size = SYRINGE_SIZES_ML.find(s => vol <= s);
+  if (size === undefined) return `More than ${SYRINGE_SIZES_ML[SYRINGE_SIZES_ML.length - 1]} mL: use more than one syringe`;
+  return size === 1 ? '1 mL Tuberculin Syringe' : `${size} mL Syringe`;
+}
+
 function recalculateFentanyl(drug, resultEl) {
   const isForward = state.calcMode !== 'rateToDose';
   const conc = parseFloat(document.getElementById('fentanylConc')?.value) || state.fentanylConc || 50;
@@ -2775,7 +2879,7 @@ function recalculateFentanyl(drug, resultEl) {
 
     const vol = dose / conc;
     const doseMg = dose / 1000;
-    const syringeGuide = vol <= 1 ? '1 mL Tuberculin Syringe' : (vol <= 3 ? '3 mL Syringe' : '5 mL Syringe');
+    const syringeGuide = syringeFor(vol);
 
     resultCardHTML = `
       <div class="result-card">
@@ -2892,7 +2996,7 @@ function recalculateBasicFormula(drug, resultEl) {
     if (isForward) {
       const pres = parseFloat(document.getElementById('basicPrescribedDose')?.value);
       const avail = parseFloat(document.getElementById('basicAvailableDose')?.value);
-      if (isNaN(pres) || isNaN(avail) || avail <= 0) { renderEmptyCard(); return; }
+      if (isNaN(pres) || pres <= 0 || isNaN(avail) || avail <= 0) { renderEmptyCard(); return; }
 
       const presMg = normalizeToBaseMg(pres, presUnit);
       const availMg = normalizeToBaseMg(avail, availUnit);
@@ -3004,7 +3108,7 @@ function recalculateBasicFormula(drug, resultEl) {
       const pres = parseFloat(document.getElementById('basicPrescribedDose')?.value);
       const avail = parseFloat(document.getElementById('basicAvailableDose')?.value);
       const vol = parseFloat(document.getElementById('basicAvailVol')?.value);
-      if (isNaN(pres) || isNaN(avail) || isNaN(vol) || avail <= 0 || vol <= 0) { renderEmptyCard(); return; }
+      if (isNaN(pres) || pres <= 0 || isNaN(avail) || isNaN(vol) || avail <= 0 || vol <= 0) { renderEmptyCard(); return; }
 
       const presMg = normalizeToBaseMg(pres, presUnit);
       const availMg = normalizeToBaseMg(avail, availUnit);
@@ -3119,7 +3223,7 @@ function recalculateBasicFormula(drug, resultEl) {
       const pres = parseFloat(document.getElementById('basicPrescribedDose')?.value);
       const avail = parseFloat(document.getElementById('basicAvailableDose')?.value);
       const vol = parseFloat(document.getElementById('basicAvailVol')?.value);
-      if (isNaN(pres) || isNaN(avail) || isNaN(vol) || avail <= 0 || vol <= 0) { renderEmptyCard(); return; }
+      if (isNaN(pres) || pres <= 0 || isNaN(avail) || isNaN(vol) || avail <= 0 || vol <= 0) { renderEmptyCard(); return; }
 
       const presMg = normalizeToBaseMg(pres, presUnit);
       const availMg = normalizeToBaseMg(avail, availUnit);
@@ -3452,7 +3556,7 @@ function recalculateBasicFormula(drug, resultEl) {
       const dosePerKg = parseFloat(document.getElementById('basicDosePerKg')?.value);
       const wt = parseFloat(document.getElementById('basicWeight')?.value);
       const unit = document.getElementById('basicDosePerKgUnit')?.value || state.basicUnits?.dosePerKg || 'mg';
-      if (isNaN(dosePerKg) || isNaN(wt) || wt <= 0) { renderEmptyCard(); return; }
+      if (isNaN(dosePerKg) || dosePerKg <= 0 || isNaN(wt) || wt <= 0) { renderEmptyCard(); return; }
       const reqDose = dosePerKg * wt;
 
       let altUnitVal = '';
@@ -3521,7 +3625,7 @@ function recalculateBasicFormula(drug, resultEl) {
       const totalGivenDose = parseFloat(document.getElementById('basicTotalGivenDose')?.value);
       const wt = parseFloat(document.getElementById('basicWeight')?.value);
       const unit = document.getElementById('basicTotalGivenUnit')?.value || state.basicUnits?.totalGiven || 'mg';
-      if (isNaN(totalGivenDose) || isNaN(wt) || wt <= 0) { renderEmptyCard(); return; }
+      if (isNaN(totalGivenDose) || totalGivenDose <= 0 || isNaN(wt) || wt <= 0) { renderEmptyCard(); return; }
       const deliveredDosePerKg = totalGivenDose / wt;
 
       resultCardHTML = `
@@ -3611,6 +3715,28 @@ function recalculateBasicFormula(drug, resultEl) {
   resultEl.innerHTML = html;
 }
 
+// The dose check under the dose field: the range warning and the range marker.
+// An empty dose clears the warning and puts the marker back at the start of the bar.
+function updateDoseRangeCheck(drug, doseText, weightText) {
+  const warningEl = document.getElementById('doseWarning');
+  const warning = getDoseWarning(drug, doseText, weightText);
+  if (warningEl && warning) {
+    warningEl.innerHTML = `
+      <div class="dose-warning ${warning.type}">
+        <span class="dose-warning-icon">${warning.type === 'success' ? '✅' : warning.type === 'danger' ? '🚨' : warning.type === 'warning' ? '⚠️' : 'ℹ️'}</span>
+        <span>${warning.message}</span>
+      </div>
+    `;
+  } else if (warningEl) {
+    warningEl.innerHTML = '';
+  }
+
+  const markerEl = document.getElementById('doseMarker');
+  if (markerEl && drug.doseRange) {
+    markerEl.style.left = `${getDoseRangePercent(drug, doseText, weightText)}%`;
+  }
+}
+
 function recalculate(drug) {
   const resultEl = document.getElementById('calcResult');
   if (!resultEl) return;
@@ -3618,6 +3744,9 @@ function recalculate(drug) {
   // Hours-to-run table sits outside the result area. Clear it, then the standard branches refill it.
   const ivTableEl = document.getElementById('ivVolumeTable');
   if (ivTableEl) ivTableEl.innerHTML = '';
+
+  // The message under each weight and dose field. Each branch below reads a value of 0 or less as empty.
+  updateFieldMessages();
 
   // Fentanyl mL to mcg Conversion
   if (drug.formulaType === 'fentanylCalc') {
@@ -3639,7 +3768,7 @@ function recalculate(drug) {
 
   // Electrolyte deficit calculators
   if (drug.formulaType === 'electrolyteDeficit' || drug.formulaType === 'electrolyteDeficitNa') {
-    const result = calculateElectrolyteDeficit(drug, state.labValue, state.weight, state.patientType);
+    const result = calculateElectrolyteDeficit(drug, state.labValue, acceptedText(state.weight), state.patientType);
     if (!result || result.deficit === undefined) {
       resultEl.innerHTML = '';
       return;
@@ -3685,7 +3814,7 @@ function recalculate(drug) {
 
   // Bicarb deficit
   if (drug.formulaType === 'bicarbDeficit') {
-    const result = calculateBicarbDeficit(state.baseDeficit, state.weight);
+    const result = calculateBicarbDeficit(state.baseDeficit, acceptedText(state.weight));
     if (!result) {
       resultEl.innerHTML = '';
       return;
@@ -3718,32 +3847,22 @@ function recalculate(drug) {
     conc = concs[concIdx];
   }
 
-  if (!conc) { resultEl.innerHTML = ''; return; }
+  // A weight or a dose of 0 or less counts as empty: no range check and no result.
+  const doseText = acceptedText(state.dose);
+  const weightText = acceptedText(state.weight);
+
+  if (!conc) {
+    // No mix: no result, and no range check left over from the last valid mix.
+    if (state.calcMode === 'doseToRate') updateDoseRangeCheck(drug, '', '');
+    resultEl.innerHTML = '';
+    return;
+  }
 
   if (state.calcMode === 'doseToRate') {
-    const dose = parseFloat(state.dose);
-    const weight = parseFloat(state.weight);
+    const dose = positiveValue(state.dose);
+    const weight = positiveValue(state.weight);
 
-    // Update dose warning
-    const warningEl = document.getElementById('doseWarning');
-    const warning = getDoseWarning(drug, state.dose, state.weight);
-    if (warningEl && warning) {
-      warningEl.innerHTML = `
-        <div class="dose-warning ${warning.type}">
-          <span class="dose-warning-icon">${warning.type === 'success' ? '✅' : warning.type === 'danger' ? '🚨' : warning.type === 'warning' ? '⚠️' : 'ℹ️'}</span>
-          <span>${warning.message}</span>
-        </div>
-      `;
-    } else if (warningEl) {
-      warningEl.innerHTML = '';
-    }
-
-    // Update dose range marker
-    const markerEl = document.getElementById('doseMarker');
-    if (markerEl && drug.doseRange) {
-      const pct = getDoseRangePercent(drug, state.dose, state.weight);
-      markerEl.style.left = `${pct}%`;
-    }
+    updateDoseRangeCheck(drug, doseText, weightText);
 
     const result = calculateDoseToRate(drug, dose, weight, conc);
     if (!result) {
@@ -3787,7 +3906,7 @@ function recalculate(drug) {
     }
   } else {
     const rate = parseFloat(state.rate);
-    const weight = parseFloat(state.weight);
+    const weight = positiveValue(state.weight);
     const result = calculateRateToDose(drug, rate, weight, conc);
     if (!result) {
       resultEl.innerHTML = '';
@@ -3940,7 +4059,8 @@ function closeDosingTable() {
 function generateDosingTableData(drug) {
   if (!drug) return null;
 
-  const weight = parseFloat(state.weight) || (drug.weightBased ? 70 : 70);
+  // A weight of 0 or less counts as empty, the same as in the calculator.
+  const weight = positiveValue(state.weight) || (drug.weightBased ? 70 : 70);
 
   if (drug.formulaType === 'fentanylCalc') {
     const conc = parseFloat(document.getElementById('fentanylConc')?.value) || state.fentanylConc || 50;
@@ -3980,6 +4100,9 @@ function generateDosingTableData(drug) {
 
   if (drug.formulaType === 'tabletCalc') {
     const avail = parseFloat(document.getElementById('basicAvailableDose')?.value) || drug.example?.available || 250;
+    // The doses are in mg, so the tablet strength is converted to mg, as in the calculator.
+    const availUnit = basicUnitValue('basicAvailableUnit', 'available');
+    const availMg = normalizeToBaseMg(avail, availUnit);
     const doses = [62.5, 125, 250, 375, 500, 625, 750, 875, 1000, 1250, 1500, 2000];
     const customHeaders = [
       'Column 1: Prescribed Dose (mg)',
@@ -3990,7 +4113,7 @@ function generateDosingTableData(drug) {
       'Column 6: Computation Formula Proof'
     ];
     const rows = doses.map(d => {
-      const tabs = d / avail;
+      const tabs = d / availMg;
       const whole = Math.floor(tabs);
       const frac = tabs % 1;
       const fracText = frac === 0 ? `${whole} tab(s)` : `${whole > 0 ? whole + ' tab + ' : ''}${formatNumber(frac, 2)} tab`;
@@ -4000,15 +4123,15 @@ function generateDosingTableData(drug) {
         rate: tabs,
         rateFormatted: `${formatNumber(tabs, 2)} Tabs`,
         macroGttsFormatted: `${formatNumber(tabs * 2, 0)} half-tabs`,
-        microGttsFormatted: `${avail} mg/tab`,
+        microGttsFormatted: `${availMg} mg/tab`,
         hourlyDrugFormatted: fracText,
-        formulaProof: `${d} mg ÷ ${avail} mg/tab = ${formatNumber(tabs, 2)} Tabs`,
+        formulaProof: `${d} mg ÷ ${availMg} mg/tab = ${formatNumber(tabs, 2)} Tabs`,
         col1: `${d} mg`,
         col2: `${formatNumber(tabs, 2)} Tabs`,
         col3: `${formatNumber(tabs * 2, 0)} half-tabs`,
-        col4: `${avail} mg/tab`,
+        col4: `${availMg} mg/tab`,
         col5: fracText,
-        col6: `${d} mg ÷ ${avail} mg/tab = ${formatNumber(tabs, 2)} Tabs`
+        col6: `${d} mg ÷ ${availMg} mg/tab = ${formatNumber(tabs, 2)} Tabs`
       };
     });
     return { drug, concLabel: `Tablet Strength: ${avail} ${availUnit}/tab`, weight: null, customHeaders, rows };
@@ -4149,7 +4272,8 @@ function generateDosingTableData(drug) {
   }
 
   if (drug.formulaType === 'weightDoseCalc') {
-    const dosePerKg = parseFloat(document.getElementById('basicDosePerKg')?.value) || drug.example?.dosePerKg || 15;
+    // A dose of 0 or less counts as empty, the same as in the calculator.
+    const dosePerKg = positiveValue(document.getElementById('basicDosePerKg')?.value) || drug.example?.dosePerKg || 15;
     // Same unit selector as the calculator: mg/kg, mcg/kg or g/kg.
     const unit = basicUnitValue('basicDosePerKgUnit', 'dosePerKg');
     const altUnit = unit === 'mg' ? 'g' : 'mg';
