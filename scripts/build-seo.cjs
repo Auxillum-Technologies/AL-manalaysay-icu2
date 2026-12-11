@@ -331,6 +331,7 @@ Each drug page below is static HTML with the formula the calculator uses, a work
 
 - [ICU Drip calculator](${SITE}/): Interactive calculator. Open one drug with ${SITE}/?drug=<key>.
 - [Drug reference index](${SITE}/drugs/): All drug and formula pages.
+- [Calculator access guide](${SITE}/agent-guide/): Direct calculator links, required inputs, and verification steps for people and AI agents.
 
 ${sections}
 
@@ -367,6 +368,7 @@ function sitemap(models) {
   const urls = [
     { loc: `${SITE}/`, freq: 'weekly', pri: '1.0' },
     { loc: `${SITE}/drugs/`, freq: 'weekly', pri: '0.9' },
+    { loc: `${SITE}/agent-guide/`, freq: 'monthly', pri: '0.5' },
     ...models.map(m => ({ loc: m.url, freq: 'monthly', pri: '0.8' })),
     { loc: `${SITE}/privacy-policy.html`, freq: 'yearly', pri: '0.3' },
   ];
@@ -388,6 +390,37 @@ function write(rel, content) {
   fs.writeFileSync(file, content);
 }
 
+function agentGuide(models) {
+  return layout({
+    title: 'ICU Drip calculator access guide',
+    description: 'Direct calculator links, required inputs, and verification steps for people and AI agents.',
+    canonical: `${SITE}/agent-guide/`,
+    ld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: 'ICU Drip calculator access guide', url: `${SITE}/agent-guide/` }),
+    body: `    <h1>ICU Drip calculator access guide</h1>
+    <p>ICU Drip provides public reference pages and an interactive calculator for clinicians.</p>
+    <h2>Read reference information</h2>
+    <p>The <a href="/drugs/">drug reference pages</a> work without JavaScript. Each page includes the available formula, example, and preparation information.</p>
+    <p>The <a href="/llms.txt">AI reference index</a> and <a href="/llms-full.txt">full text reference</a> provide text versions. These files do not guarantee inclusion in ChatGPT answers.</p>
+    <h2>Use the calculator</h2>
+    <ol>
+      <li>Open the calculator link for the required drug or formula below. The calculator requires JavaScript.</li>
+      <li>Read the clinical disclaimer before you proceed.</li>
+      <li>Confirm the prescribed dose, dose unit, preparation, diluent volume, and calculation direction. Confirm weight when the formula requires it.</li>
+      <li>Enter the confirmed values. Read the result and its unit from the page.</li>
+      <li>Check the calculation independently against the prescription and local protocol before clinical use.</li>
+    </ol>
+    <p>A reference example is not a patient prescription. If an input is missing or ambiguous, obtain clarification before calculation.</p>
+    <p>Calculator links select a drug only. They do not encode patient details or authorize drug administration.</p>
+    <h2>Direct links</h2>
+    <ul>
+${models.map(m => `      <li><a href="/?drug=${esc(m.key)}">${esc(m.drug.name)} calculator</a> | <a href="/drugs/${m.slug}/">Reference and formula</a></li>`).join('\n')}
+    </ul>
+    <h2>Report a result</h2>
+    <p>Include the input values, preparation, formula, result, and units. Cite the specific drug reference URL.</p>
+    <p>The site does not provide a public calculation API. The pharmacy chatbot is not a calculation API.</p>`,
+  });
+}
+
 const BUILD_DATE = process.argv[2] || new Date().toISOString().slice(0, 10);
 
 function build() {
@@ -401,6 +434,7 @@ function build() {
   write('drugs/drug-page.css', fs.readFileSync(path.join(__dirname, 'drug-page.css'), 'utf8'));
   write('llms.txt', llmsTxt(models));
   write('llms-full.txt', llmsFullTxt(models));
+  write('agent-guide/index.html', agentGuide(models));
   write('sitemap.xml', sitemap(models));
   return models;
 }

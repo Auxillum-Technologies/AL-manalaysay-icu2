@@ -1,4 +1,6 @@
 User-agent: *
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
 Allow: /
 Disallow: /desktop-app/
 Disallow: /android-apk/
