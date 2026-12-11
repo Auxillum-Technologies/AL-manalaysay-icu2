@@ -2,6 +2,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+// Local dev: read OPENROUTER_API_KEY (and optional CHAT_MODEL) from .env when present.
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* no .env file */ }
+
+const chatHandler = require('./api/chat');
+
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = __dirname;
 
@@ -19,7 +24,20 @@ const MIME_TYPES = {
 
 const server = http.createServer((req, res) => {
   let reqUrl = req.url.split('?')[0].split('#')[0];
+  if (reqUrl === '/api/chat') {
+    chatHandler(req, res).catch(err => {
+      console.error('[chat] handler crashed:', err);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+    return;
+  }
   if (reqUrl === '/') reqUrl = '/index.html';
+  if (path.basename(reqUrl).startsWith('.env')) {
+    res.writeHead(403);
+    res.end('Access Denied');
+    return;
+  }
 
   let filePath = path.join(PUBLIC_DIR, reqUrl);
   if (!filePath.startsWith(PUBLIC_DIR)) {

@@ -12,3 +12,8 @@ desktop-release/
 desktop-standalone/
 AL_Manalaysay_ICU_Drip_Calculator_Desktop/
 *.exe
+
+# Local secrets
+.env
+.env.*
+!.env.example

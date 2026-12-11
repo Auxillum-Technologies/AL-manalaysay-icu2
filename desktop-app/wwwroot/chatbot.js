@@ -407,7 +407,7 @@ function generateOptionsMenu(userQuery) {
 
   let headerText = isVagueOrGreeting 
     ? `### 🩺 How can I assist you with Critical Care Pharmacy today?`
-    : `### 🔍 Option Suggestions for "${userQuery}"\nI couldn't find an exact match for your prompt. Please select one of the clinical options below:`;
+    : `### 🔍 Option Suggestions for "${escapeChatHtml(userQuery)}"\nI couldn't find an exact match for your prompt. Please select one of the clinical options below:`;
 
   const drugOptions = [
     { label: '🩸 Heparin Protocol & HIT', query: 'Tell me about Heparin dosing, HIT, and Protamine reversal' },
@@ -833,6 +833,12 @@ function initPharmacyChatbot() {
   if (overlay) {
     overlay.addEventListener('click', closeChatbot);
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeChatbot();
+  });
+
+  setChatMode(/^https?:$/.test(window.location.protocol) ? 'unknown' : 'offline');
 }
 
 function openChatbot() {
@@ -840,6 +846,7 @@ function openChatbot() {
   const overlay = document.getElementById('chatbotOverlay');
   if (modal) modal.classList.add('open');
   if (overlay) overlay.classList.add('open');
+  probeAiChat();
   
   // Focus input
   setTimeout(() => {
@@ -864,25 +871,169 @@ function toggleChatbot() {
   }
 }
 
-function sendChatMessage() {
+// ── AI (online) mode ──
+// The browser sends the conversation to /api/chat, which holds the API key.
+// Offline builds (desktop, APK, file://) and any API failure use the local KB above.
+const CHAT_API_PATH = '/api/chat';
+const CHAT_FIRST_BYTE_TIMEOUT_MS = 30000;
+const chatHistory = [];
+let chatMode = 'unknown';
+let chatBusy = false;
+
+function aiChatPossible() {
+  return /^https?:$/.test(window.location.protocol) && chatMode !== 'offline';
+}
+
+function setChatMode(mode) {
+  chatMode = mode;
+  const badge = document.getElementById('chatbotModeBadge');
+  if (!badge) return;
+  badge.classList.toggle('is-ai', mode === 'ai');
+  badge.classList.toggle('is-offline', mode === 'offline' || mode === 'unavailable');
+  badge.textContent = {
+    ai: 'AI online',
+    offline: 'Offline guide',
+    unavailable: 'AI unavailable'
+  }[mode] || 'Connecting';
+  badge.title = mode === 'ai'
+    ? 'Answers come from an AI model grounded in the app drug reference.'
+    : 'Answers come from the built-in drug reference. No internet needed.';
+}
+
+// Asks the server once whether AI is configured, so the badge is right before the first question.
+let chatProbe = null;
+function probeAiChat() {
+  if (chatProbe || !/^https?:$/.test(window.location.protocol)) return chatProbe;
+  chatProbe = fetch(CHAT_API_PATH, { method: 'GET', cache: 'no-store' })
+    .then(res => (res.ok ? res.json() : { ai: false }))
+    .then(data => setChatMode(data && data.ai ? 'ai' : 'offline'))
+    .catch(() => setChatMode('offline'));
+  return chatProbe;
+}
+
+function setChatBusy(busy) {
+  chatBusy = busy;
   const inputEl = document.getElementById('chatbotInput');
-  if (!inputEl) return;
+  const sendBtn = document.getElementById('chatbotSendBtn');
+  if (inputEl) inputEl.disabled = busy;
+  if (sendBtn) sendBtn.disabled = busy;
+}
+
+async function streamAiReply() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHAT_FIRST_BYTE_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(CHAT_API_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chatHistory }),
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok || !res.body) {
+    const err = new Error('AI request failed: ' + res.status);
+    err.status = res.status;
+    throw err;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bubble = null;
+  let frame = 0;
+  const paint = () => {
+    frame = 0;
+    bubble.innerHTML = renderAiMarkdown(text);
+    scrollChatToBottom();
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    if (!text.trim()) continue;
+    if (!bubble) {
+      removeTypingIndicator();
+      bubble = appendChatMessage('', 'bot');
+      bubble.classList.add('ai-bubble');
+    }
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  text += decoder.decode();
+  if (!text.trim()) throw new Error('Empty AI reply');
+  if (frame) cancelAnimationFrame(frame);
+  paint();
+  return text;
+}
+
+function answerOffline(text, note) {
+  removeTypingIndicator();
+  let html = formatMarkdownResponse(processPharmacyQuery(text));
+  if (note) html = `<div class="chat-mode-note">${note}</div>` + html;
+  appendChatMessage(html, 'bot');
+}
+
+async function sendChatMessage() {
+  const inputEl = document.getElementById('chatbotInput');
+  if (!inputEl || chatBusy) return;
   const text = inputEl.value.trim();
   if (!text) return;
 
-  // Append User Message
   appendChatMessage(text, 'user');
   inputEl.value = '';
-
-  // Show Typing Indicator
   showTypingIndicator();
 
-  // Process & Append Bot Response
-  setTimeout(() => {
-    removeTypingIndicator();
-    const responseHtml = formatMarkdownResponse(processPharmacyQuery(text));
-    appendChatMessage(responseHtml, 'bot');
-  }, 400);
+  if (chatMode === 'unknown') await probeAiChat();
+
+  if (!aiChatPossible()) {
+    setTimeout(() => answerOffline(text), 300);
+    return;
+  }
+
+  setChatBusy(true);
+  chatHistory.push({ role: 'user', content: text });
+  try {
+    const reply = await streamAiReply();
+    chatHistory.push({ role: 'assistant', content: reply });
+    setChatMode('ai');
+  } catch (err) {
+    chatHistory.pop();
+    let note = 'AI is unavailable right now. Showing the offline guide.';
+    if (err.status === 429) {
+      note = 'Question limit reached. Showing the offline guide. Try AI again in a few minutes.';
+    } else if (err.status === 404 || err.status === 405) {
+      note = 'AI is not set up on this site yet. Showing the offline guide.';
+      setChatMode('offline');
+    } else if (err.status === 503) {
+      note = 'AI has no API key on this server. Showing the offline guide.';
+      setChatMode('offline');
+    } else if (!err.status) {
+      note = 'Cannot reach the AI server (no connection). Showing the offline guide.';
+      setChatMode('unavailable');
+    } else {
+      // Transient failure: show it, but try AI again on the next question.
+      setChatMode('unavailable');
+    }
+    answerOffline(text, note);
+  } finally {
+    setChatBusy(false);
+    inputEl.focus();
+  }
+}
+
+function resetChat() {
+  chatHistory.length = 0;
+  const messagesEl = document.getElementById('chatbotMessages');
+  if (!messagesEl) return;
+  const greeting = messagesEl.firstElementChild;
+  messagesEl.replaceChildren();
+  if (greeting) messagesEl.appendChild(greeting);
+  const inputEl = document.getElementById('chatbotInput');
+  if (inputEl && !chatBusy) inputEl.focus();
 }
 
 function askSuggestedQuestion(text) {
@@ -907,7 +1058,13 @@ function appendChatMessage(content, sender) {
   }
 
   messagesEl.appendChild(msgDiv);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+  scrollChatToBottom();
+  return msgDiv;
+}
+
+function scrollChatToBottom() {
+  const messagesEl = document.getElementById('chatbotMessages');
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
 function showTypingIndicator() {
@@ -940,6 +1097,91 @@ function formatMarkdownResponse(markdown) {
   // Wrap lists
   html = html.replace(/(<li class="chat-li">.*<\/li>)/gms, '<ul class="chat-ul">$1</ul>');
   return html;
+}
+
+function escapeChatHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Safe Markdown for AI text: escape everything first, then add a small set of tags.
+function renderAiInline(text) {
+  return escapeChatHtml(text)
+    .replace(/`([^`]+)`/g, '<code class="chat-code">$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>')
+    .replace(/(^|[^_\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
+}
+
+function renderAiMarkdown(markdown) {
+  const lines = String(markdown).replace(/\r/g, '').split('\n');
+  const out = [];
+  let list = null;
+  let para = [];
+
+  const flushPara = () => {
+    if (para.length) out.push(`<p class="chat-p">${para.map(renderAiInline).join('<br>')}</p>`);
+    para = [];
+  };
+  const closeList = () => {
+    if (list) out.push(`</${list}>`);
+    list = null;
+  };
+  const isTableRow = line => /^\s*\|.*\|\s*$/.test(line);
+  const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const heading = line.match(/^\s*(#{1,4})\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+
+    if (isTableRow(line) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+      flushPara();
+      closeList();
+      const head = cells(line);
+      let html = '<div class="chat-table-wrap"><table class="chat-table"><thead><tr>' +
+        head.map(c => `<th>${renderAiInline(c)}</th>`).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && isTableRow(lines[i])) {
+        html += '<tr>' + cells(lines[i]).map(c => `<td>${renderAiInline(c)}</td>`).join('') + '</tr>';
+        i++;
+      }
+      i--;
+      out.push(html + '</tbody></table></div>');
+    } else if (heading) {
+      flushPara();
+      closeList();
+      const tag = heading[1].length <= 2 ? 'h3' : 'h4';
+      out.push(`<${tag} class="chat-${tag}">${renderAiInline(heading[2])}</${tag}>`);
+    } else if (bullet || numbered) {
+      flushPara();
+      const type = bullet ? 'ul' : 'ol';
+      if (list !== type) {
+        closeList();
+        out.push(`<${type} class="chat-${type}">`);
+        list = type;
+      }
+      out.push(`<li class="chat-li">${renderAiInline((bullet || numbered)[1])}</li>`);
+    } else if (!line.trim()) {
+      flushPara();
+      closeList();
+    } else if (/^\s*(---|\*\*\*)\s*$/.test(line)) {
+      flushPara();
+      closeList();
+      out.push('<hr class="chat-hr">');
+    } else {
+      closeList();
+      para.push(line.trim());
+    }
+  }
+  flushPara();
+  closeList();
+  return out.join('');
 }
 
 document.addEventListener('DOMContentLoaded', initPharmacyChatbot);

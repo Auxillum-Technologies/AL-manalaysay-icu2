@@ -1,0 +1,275 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { EventEmitter } = require('node:events');
+
+const handler = require('../api/chat');
+const { sanitizeMessages, pipeModelStream, buildSystemPrompt } = handler._internal;
+
+// chatbot.js is a browser script. Load it in a VM to reach its pure helpers.
+const browser = { document: { addEventListener() {} }, window: { location: { protocol: 'file:' } } };
+vm.runInNewContext(
+  fs.readFileSync(path.join(__dirname, '..', 'chatbot.js'), 'utf8') +
+    '\n;this.api = { renderAiMarkdown, generateOptionsMenu, processPharmacyQuery };',
+  browser
+);
+const { renderAiMarkdown, generateOptionsMenu, processPharmacyQuery } = browser.api;
+
+function fakeRes() {
+  const res = new EventEmitter();
+  res.statusCode = 200;
+  res.headers = {};
+  res.body = '';
+  res.writableEnded = false;
+  res.setHeader = (k, v) => { res.headers[k.toLowerCase()] = v; };
+  res.write = chunk => { res.body += chunk; return true; };
+  res.end = chunk => { if (chunk) res.body += chunk; res.writableEnded = true; };
+  return res;
+}
+
+function fakeReq(method, body, ip = '10.0.0.1') {
+  return { method, body, headers: { 'x-forwarded-for': ip }, socket: {} };
+}
+
+function sseBody(events) {
+  const text = ': OPENROUTER PROCESSING\n\n' +
+    events.map(e => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join('');
+  const bytes = new TextEncoder().encode(text);
+  // Split mid-event to prove the parser buffers partial lines.
+  const parts = [bytes.slice(0, 37), bytes.slice(37)];
+  return new ReadableStream({
+    start(c) { parts.forEach(p => c.enqueue(p)); c.close(); }
+  });
+}
+
+test('sanitizeMessages keeps a valid conversation', () => {
+  const out = sanitizeMessages([
+    { role: 'user', content: ' dose? ' },
+    { role: 'assistant', content: 'answer' },
+    { role: 'user', content: 'next' }
+  ]);
+  assert.deepEqual(out, [
+    { role: 'user', content: 'dose?' },
+    { role: 'assistant', content: 'answer' },
+    { role: 'user', content: 'next' }
+  ]);
+});
+
+test('sanitizeMessages rejects bad roles and a trailing assistant turn', () => {
+  assert.equal(sanitizeMessages([{ role: 'system', content: 'x' }]), null);
+  assert.equal(sanitizeMessages([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }]), null);
+  assert.equal(sanitizeMessages('nope'), null);
+});
+
+test('sanitizeMessages caps user text length', () => {
+  const out = sanitizeMessages([{ role: 'user', content: 'x'.repeat(5000) }]);
+  assert.equal(out[0].content.length, 2000);
+});
+
+test('pipeModelStream joins text deltas across chunk splits', async () => {
+  let text = '';
+  const stop = await pipeModelStream(
+    sseBody([
+      { choices: [{ delta: { role: 'assistant', content: '' } }] },
+      { choices: [{ delta: { content: 'Vasopressin ' } }] },
+      { choices: [{ delta: { content: '0.03 units/min' } }] },
+      { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      '[DONE]'
+    ]),
+    t => { text += t; }
+  );
+  assert.equal(text, 'Vasopressin 0.03 units/min');
+  assert.equal(stop, 'stop');
+});
+
+test('pipeModelStream throws on a mid-stream error event', async () => {
+  await assert.rejects(
+    pipeModelStream(sseBody([{ error: { message: 'No endpoints found' } }]), () => {}),
+    /No endpoints found/
+  );
+});
+
+test('system prompt includes the app knowledge base', () => {
+  const prompt = buildSystemPrompt();
+  assert.match(prompt, /Heparin \(Unfractionated\)/);
+  assert.match(prompt, /Never invent Y-site compatibility/);
+});
+
+test('GET reports whether AI is configured', async () => {
+  const saved = process.env.OPENROUTER_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  const res = fakeRes();
+  await handler(fakeReq('GET'), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), { ai: false });
+  if (saved !== undefined) process.env.OPENROUTER_API_KEY = saved;
+});
+
+test('POST without an API key returns 503 so the browser falls back offline', async () => {
+  const saved = process.env.OPENROUTER_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  const res = fakeRes();
+  await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'hi' }] }), res);
+  assert.equal(res.statusCode, 503);
+  if (saved !== undefined) process.env.OPENROUTER_API_KEY = saved;
+});
+
+test('POST streams model text and never forwards the key to the browser', async () => {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const realFetch = global.fetch;
+  let sent;
+  global.fetch = async (url, init) => {
+    sent = { url, init };
+    return new Response(sseBody([
+      { choices: [{ delta: { content: '**Answer**' } }] },
+      { choices: [{ delta: {}, finish_reason: 'length' }] },
+      '[DONE]'
+    ]), { status: 200 });
+  };
+  try {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Norepinephrine dose?' }] }, '10.0.0.2'), res);
+    assert.equal(res.statusCode, 200);
+    assert.match(res.body, /^\*\*Answer\*\*/);
+    assert.match(res.body, /cut short/);
+    assert.doesNotMatch(res.body, /test-key/);
+    const payload = JSON.parse(sent.init.body);
+    assert.equal(sent.url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(sent.init.headers.Authorization, 'Bearer test-key');
+    assert.equal(payload.model, 'meta/muse-ember-1.1');
+    assert.deepEqual(payload.models, ['meta/muse-ember-1.1', 'meta/muse-ember']);
+    assert.equal(payload.stream, true);
+    assert.equal(payload.messages[0].role, 'system');
+    assert.match(payload.messages[0].content, /Heparin/);
+    assert.equal(payload.messages[1].content, 'Norepinephrine dose?');
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});
+
+test('POST with an invalid body returns 400', async () => {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const res = fakeRes();
+  await handler(fakeReq('POST', { messages: [{ role: 'assistant', content: 'x' }] }, '10.0.0.3'), res);
+  assert.equal(res.statusCode, 400);
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+test('rate limit returns 429 after 20 requests from one address', async () => {
+  delete process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = fakeRes();
+    await handler(fakeReq('POST', { messages: 'bad' }, '10.0.0.9'), last);
+  }
+  assert.equal(last.statusCode, 429);
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+test('AI markdown escapes HTML from the model', () => {
+  const html = renderAiMarkdown('<img src=x onerror=alert(1)> **bold**');
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
+  assert.match(html, /<strong>bold<\/strong>/);
+});
+
+test('AI markdown renders headings, lists, and tables', () => {
+  const html = renderAiMarkdown('### Dose\n- 0.03 units/min\n1. Step one\n\n| Drug | Rate |\n|---|---|\n| NE | 5 mL/hr |');
+  assert.match(html, /<h4 class="chat-h4">Dose<\/h4>/);
+  assert.match(html, /<ul class="chat-ul"><li class="chat-li">0.03 units\/min<\/li><\/ul>/);
+  assert.match(html, /<ol class="chat-ol">/);
+  assert.match(html, /<td>NE<\/td><td>5 mL\/hr<\/td>/);
+});
+
+test('offline options menu escapes the user query', () => {
+  const md = generateOptionsMenu('<script>x</script>');
+  assert.doesNotMatch(md, /<script>/);
+  assert.match(md, /&lt;script&gt;/);
+});
+
+test('offline guide still answers a known question', () => {
+  assert.match(processPharmacyQuery('Is Furosemide compatible with Amiodarone at Y-site?'), /INCOMPATIBLE/);
+});
+
+// ── Jev (TypeSafe) screening gate ──
+async function runWithMocks(jevResponse, ip) {
+  process.env.OPENROUTER_API_KEY = 'or-key';
+  process.env.TYPESAFE_API_KEY = 'ts-key';
+  const realFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body), headers: init.headers });
+    if (url.includes('typesafe')) return jevResponse();
+    return new Response(sseBody([{ choices: [{ delta: { content: 'AI answer' } }] }, '[DONE]']), { status: 200 });
+  };
+  try {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'question' }] }, ip), res);
+    return { res, calls };
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.TYPESAFE_API_KEY;
+  }
+}
+
+const jevJson = answers => () => new Response(JSON.stringify({ model: 'jev-1.14.0', answers }), { status: 200 });
+
+test('Jev off-topic verdict returns the refusal and skips the chat model', async () => {
+  const { res, calls } = await runWithMocks(jevJson({
+    scope: { type: 'choice', choice: 'off_topic', confidence: 0.95 },
+    emergency: { type: 'noul', noul: 0.01 }
+  }), '10.1.0.1');
+  assert.match(res.body, /I can only help with ICU pharmacology/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.typesafe.ai/v1/systemone');
+  assert.equal(calls[0].headers.Authorization, 'Bearer ts-key');
+  assert.equal(calls[0].body.model, 'jev-latest');
+  assert.equal(calls[0].body.state.latest_question, 'question');
+  assert.equal(calls[0].body.questions.scope.type, 'choice');
+});
+
+test('Jev low-confidence off-topic still goes to the chat model', async () => {
+  const { res, calls } = await runWithMocks(jevJson({
+    scope: { type: 'choice', choice: 'off_topic', confidence: 0.4 },
+    emergency: { type: 'noul', noul: 0.01 }
+  }), '10.1.0.2');
+  assert.equal(res.body, 'AI answer');
+  assert.equal(calls.length, 2);
+});
+
+test('Jev emergency verdict adds the emergency hint to the system prompt', async () => {
+  const { calls } = await runWithMocks(jevJson({
+    scope: { type: 'choice', choice: 'icu_pharmacy', confidence: 0.99 },
+    emergency: { type: 'noul', noul: 0.93 }
+  }), '10.1.0.3');
+  assert.match(calls[1].body.messages[0].content, /possible emergency/);
+});
+
+test('Jev failure fails open to the chat model', async () => {
+  const { res, calls } = await runWithMocks(() => new Response('boom', { status: 500 }), '10.1.0.4');
+  assert.equal(res.body, 'AI answer');
+  assert.doesNotMatch(calls[1].body.messages[0].content, /possible emergency/);
+});
+
+test('No TypeSafe key means no Jev call', async () => {
+  process.env.OPENROUTER_API_KEY = 'or-key';
+  const realFetch = global.fetch;
+  const urls = [];
+  global.fetch = async url => {
+    urls.push(url);
+    return new Response(sseBody([{ choices: [{ delta: { content: 'ok' } }] }, '[DONE]']), { status: 200 });
+  };
+  try {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'q' }] }, '10.1.0.5'), res);
+    assert.deepEqual(urls, ['https://openrouter.ai/api/v1/chat/completions']);
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});

@@ -33,7 +33,7 @@
   <meta name="twitter:image" content="https://icudrip.com/app_icon.png">
 
   <!-- ════════ Assets ════════ -->
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>💧</text></svg>">
 
   <!-- ════════ Comprehensive Schema.org JSON-LD (AI & Search Engine Friendly) ════════ -->
@@ -541,10 +541,16 @@
         <span class="chatbot-avatar">🤖</span>
         <div>
           <h3>AI Critical Care Pharmacy Assistant</h3>
-          <div class="chatbot-status">Bedside Pharmacotherapy &amp; Compatibility Guide</div>
+          <div class="chatbot-status">
+            <span class="chatbot-mode-badge" id="chatbotModeBadge" role="status">Connecting</span>
+            ICU Pharmacotherapy
+          </div>
         </div>
       </div>
-      <button class="math-calc-close" onclick="closeChatbot()" aria-label="Close chatbot">✕</button>
+      <div class="chatbot-header-actions">
+        <button class="chatbot-new-btn" onclick="resetChat()" title="Start a new chat" aria-label="Start a new chat">New chat</button>
+        <button class="math-calc-close" onclick="closeChatbot()" aria-label="Close chatbot">✕</button>
+      </div>
     </div>
 
     <!-- Quick Suggestions -->
@@ -564,18 +570,19 @@
 
     <!-- Chat Input Form -->
     <div class="chatbot-input-bar">
-      <input type="text" id="chatbotInput" class="chatbot-input" placeholder="Ask about drug dose, Y-site compatibility, guidelines..." autocomplete="off">
-      <button class="chatbot-send-btn" onclick="sendChatMessage()" aria-label="Send message">
+      <input type="text" id="chatbotInput" class="chatbot-input" placeholder="Ask about drug dose, Y-site compatibility, guidelines..." autocomplete="off" maxlength="2000" aria-label="Chat message">
+      <button class="chatbot-send-btn" id="chatbotSendBtn" onclick="sendChatMessage()" aria-label="Send message">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="22" y1="2" x2="11" y2="13"></line>
           <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
         </svg>
       </button>
     </div>
+    <div class="chatbot-disclaimer">AI can make mistakes. Verify every dose with the order, protocol, and pharmacist.</div>
   </div>
 
   <script src="iv-end-time.js?v=2"></script>
   <script src="app.js?v=10"></script>
-  <script src="chatbot.js?v=3"></script>
+  <script src="chatbot.js?v=5"></script>
 </body>
 </html>
