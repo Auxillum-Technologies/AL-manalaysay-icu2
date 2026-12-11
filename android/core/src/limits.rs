@@ -54,6 +54,18 @@ pub fn not_positive(id: &str, value: &str) -> Option<&'static str> {
     (v <= 0.0).then_some(*text)
 }
 
+/// `true` for "0", "0." and "0.0...": the user may still be typing a value below 1, so
+/// the field shows no message yet. The calculator still shows no result.
+fn is_partial_zero(value: &str) -> bool {
+    match value.strip_prefix('0') {
+        Some("") => true,
+        Some(rest) => rest
+            .strip_prefix('.')
+            .is_some_and(|zeros| zeros.bytes().all(|c| c == b'0')),
+        None => false,
+    }
+}
+
 /// `true` for a line that only the app shows: the weight warning and the messages for a
 /// weight or a dose of 0 or less.
 pub fn is_app_only_line(line: &str) -> bool {
@@ -78,6 +90,7 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
                 f.value = value.to_string();
             }
             message = match not_positive(&f.id, &f.value) {
+                Some(_) if is_partial_zero(&f.value) => None,
                 Some(text) => Some((Tone::Danger, text)),
                 None if f.suffix.as_deref() == Some("kg") => {
                     weight_warning(&f.value).map(|text| (Tone::Warning, text))
@@ -162,12 +175,45 @@ mod tests {
         assert!(l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT));
     }
 
+    fn danger(s: &Session) -> bool {
+        s.page().iter().any(|b| {
+            matches!(
+                b,
+                Block::Notice {
+                    tone: Tone::Danger,
+                    ..
+                }
+            )
+        })
+    }
+
     #[test]
-    fn zero_dose_shows_the_message() {
-        let l = lines("dopamine", &[("calcWeight", "70"), ("calcDose", "0")]);
-        assert!(l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT));
-        assert!(!l.iter().any(|x| x == WEIGHT_NOT_POSITIVE_TEXT));
-        assert!(!l.iter().any(|x| x == "Flow Rate"));
+    fn typing_a_dose_below_1_shows_no_message_until_the_result() {
+        // Norepinephrine 0.05 mcg/kg/min, 40 kg, 80 mcg/mL (4 mg in 50 mL):
+        // 0.05 x 40 x 60 / 80 = 1.5 mL/hr.
+        let mut s = Session::new();
+        assert!(s.open("levophed"));
+        assert!(s.set_field("calcWeight", "40"));
+        for typed in ["0", "0.", "0.0"] {
+            assert!(s.set_field("calcDose", typed));
+            let l = page_lines(&s.page());
+            assert!(!danger(&s), "{typed:?}");
+            assert!(!l.iter().any(|x| x == "Flow Rate"), "{typed:?}");
+        }
+        assert!(s.set_field("calcDose", "0.05"));
+        let l = page_lines(&s.page());
+        assert!(!danger(&s));
+        let i = l.iter().position(|x| x == "Flow Rate").expect("result");
+        assert_eq!(l[i + 1].parse::<f64>(), Ok(1.5));
+    }
+
+    #[test]
+    fn a_negative_dose_still_shows_the_refusal() {
+        for typed in ["-1", "-0.5", "-0"] {
+            let l = lines("dopamine", &[("calcWeight", "70"), ("calcDose", typed)]);
+            assert!(l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT), "{typed:?}");
+            assert!(!l.iter().any(|x| x == "Flow Rate"), "{typed:?}");
+        }
     }
 
     #[test]

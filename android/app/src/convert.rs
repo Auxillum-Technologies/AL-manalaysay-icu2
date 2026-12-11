@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn quick_reference_tables_drop_empty_headers_and_header_only_tables() {
         let page = icudrip_core::quickref::QuickRef::new().page();
-        let tables: Vec<UiBlock> = blocks(&page, &HashMap::new())
+        let tables: Vec<UiBlock> = blocks(&page, &HashMap::new(), sanitize)
             .into_iter()
             .filter(|u| u.kind == "table")
             .collect();
@@ -498,7 +498,7 @@ mod tests {
                 assert!(s.open(d.key));
                 assert!(s.act("setCalcMode", mode));
                 shown.extend(s.header().unwrap().iter().map(|h| display(h)));
-                for u in blocks(&s.page(), &HashMap::new()) {
+                for u in blocks(&s.page(), &HashMap::new(), sanitize) {
                     shown.extend(texts(&u));
                 }
                 // The dosing table screen and the result rows, with a weight typed.
@@ -516,6 +516,7 @@ mod tests {
         for u in blocks(
             &icudrip_core::quickref::QuickRef::new().page(),
             &HashMap::new(),
+            icudrip_core::quickref::input_value,
         ) {
             shown.extend(texts(&u));
         }
