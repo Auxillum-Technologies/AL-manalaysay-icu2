@@ -105,7 +105,18 @@ test('every self-hosted Inter font file exists', () => {
   for (const file of new Set(files)) {
     assert.ok(fs.statSync(path.join(root, 'fonts/inter', file)).size > 1000, file);
   }
-  for (const weight of [300, 400, 500, 600, 700, 800, 900]) {
-    assert.match(css, new RegExp(`font-weight: ${weight};`));
+});
+
+// The site used Inter at weights 300 to 900 from Google Fonts before self-hosting (style.css @import wght@300..900).
+test('the page loads every Inter weight from 300 to 900 from its own files', async t => {
+  if (skipReason) return t.skip(skipReason);
+  const weights = [300, 400, 500, 600, 700, 800, 900];
+  const loaded = await site.evaluate(`Promise.all(${JSON.stringify(weights)}.map(async w => {
+    const faces = await document.fonts.load(w + ' 16px Inter', 'Dose mcg/kg/min');
+    return { w, faces: faces.map(f => ({ weight: f.weight, status: f.status })), check: document.fonts.check(w + ' 16px Inter') };
+  }))`);
+  for (const { w, faces, check } of loaded) {
+    assert.ok(faces.some(f => f.weight === String(w) && f.status === 'loaded'), `Inter ${w} did not load: ${JSON.stringify(faces)}`);
+    assert.equal(check, true, `Inter ${w} is not ready`);
   }
 });
