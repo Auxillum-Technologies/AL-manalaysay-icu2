@@ -679,6 +679,81 @@ function getAvailableVolumes(drug) {
   return Object.keys(drug.concentrations);
 }
 
+function isHeparinWeightMode(drug) {
+  return drug.formulaType === 'heparin' && state.heparinMode === 'unitsPerKgPerHr';
+}
+
+// Heparin in units/kg/hr mode needs a weight although the drug is not weight-based in units/hr mode.
+function needsPatientWeight(drug) {
+  return drug.weightBased || isHeparinWeightMode(drug);
+}
+
+function isUnitsFormula(drug) {
+  return drug.formulaType === 'heparin' || drug.formulaType === 'unitsPerMin';
+}
+
+// Custom mix concentration. The calculator and the dosing table both use this function.
+// The volume comes from the custom volume field only when the "Custom" volume is selected.
+// Otherwise it comes from the selected bag. A blank volume or amount gives no concentration.
+// Returns { conc } or { missing: [...] } with 'amount' and/or 'volume'.
+function resolveCustomMix(drug) {
+  let vol;
+  if (state.selectedVolume === 'custom') {
+    vol = parseFloat(state.presetCustomVol);
+  } else {
+    const bag = drug.concentrations[state.selectedVolume] || Object.values(drug.concentrations)[0] || [];
+    vol = bag[0] ? bag[0].totalVol : NaN;
+  }
+  const amt = parseFloat(state.presetCustomAmt);
+
+  const missing = [];
+  if (isNaN(amt) || amt <= 0) missing.push('amount');
+  if (isNaN(vol) || vol <= 0) missing.push('volume');
+  if (missing.length) return { missing };
+
+  if (isUnitsFormula(drug)) {
+    const concUnits = amt / vol;
+    const concText = `${formatNumber(concUnits, 3)} U/cc`;
+    return {
+      conc: {
+        label: 'Custom',
+        concUnitsPerCc: concUnits,
+        totalVol: vol,
+        drugUnits: amt,
+        concText,
+        concNote: `Custom Mix: ${formatNumber(amt)} units in ${formatNumber(vol)} cc = ${concText}`,
+      },
+    };
+  }
+
+  const concMg = amt / vol;
+  const concMcg = (amt * 1000) / vol;
+  const concText = ['weightPerMin', 'weightPerHour'].includes(drug.formulaType)
+    ? `${formatNumber(concMcg)} mcg/cc (${formatNumber(concMg, 3)} mg/cc)`
+    : `${formatNumber(concMg, 3)} mg/cc`;
+  return {
+    conc: {
+      label: 'Custom',
+      concMcgPerCc: concMcg,
+      concMgPerCc: concMg,
+      totalVol: vol,
+      drugMg: amt,
+      concText,
+      concNote: `Custom Mix: ${formatNumber(amt)} mg in ${formatNumber(vol)} cc = ${concText}`,
+    },
+  };
+}
+
+function customMixMissingText(missing, where = 'above') {
+  const names = { amount: 'the drug amount', volume: 'the solution volume' };
+  return `Enter ${missing.map(m => names[m]).join(' and ')} ${where}.`;
+}
+
+// Custom Drip: a drug amount in units needs a units dose, a drug amount by mass needs a mass dose.
+function customDripUnitsMatch(drugUnit, doseUnit) {
+  return (drugUnit === 'units') === doseUnit.startsWith('units');
+}
+
 // ── Calculation Engine ──
 function calculateDoseToRate(drug, dose, weight, concentration) {
   if (!dose || !concentration) return null;
@@ -825,26 +900,43 @@ function calculateBicarbDeficit(baseDeficit, weight) {
   return { full, half, unit: 'mEq' };
 }
 
-function getDoseWarning(drug, dose) {
-  if (!drug.doseRange || !dose) return null;
+// The dose in the unit of drug.doseRange. Heparin in units/kg/hr mode converts to units/hr
+// (dose x weight), because its range is in units/hr. Returns NaN when that needs a weight.
+function doseInRangeUnit(drug, dose, weight) {
   const d = parseFloat(dose);
-  if (isNaN(d)) return null;
-
-  if (d < drug.doseRange.min) {
-    return { type: 'info', message: `Below typical range (${drug.doseRange.min}–${drug.doseRange.max} ${drug.doseUnit})` };
-  }
-  if (d > drug.doseRange.max * 1.5) {
-    return { type: 'danger', message: `⚠ Significantly exceeds max dose (${drug.doseRange.max} ${drug.doseUnit})!` };
-  }
-  if (d > drug.doseRange.max) {
-    return { type: 'warning', message: `Exceeds typical max (${drug.doseRange.max} ${drug.doseUnit})` };
-  }
-  return { type: 'success', message: `Within range (${drug.doseRange.min}–${drug.doseRange.max} ${drug.doseUnit})` };
+  if (!isHeparinWeightMode(drug)) return d;
+  const w = parseFloat(weight);
+  return w > 0 ? d * w : NaN;
 }
 
-function getDoseRangePercent(drug, dose) {
+function getDoseWarning(drug, dose, weight) {
+  if (!drug.doseRange || !dose) return null;
+  if (isNaN(parseFloat(dose))) return null;
+  const d = doseInRangeUnit(drug, dose, weight);
+  const range = `${drug.doseRange.min}–${drug.doseRange.max} ${drug.doseUnit}`;
+  if (isNaN(d)) {
+    return { type: 'info', message: `Enter the patient weight to check the dose against the range (${range})` };
+  }
+  // Heparin units/kg/hr: show the hourly dose that the range check used.
+  const withHourly = msg => (isHeparinWeightMode(drug)
+    ? `${msg}${/[!.]$/.test(msg) ? '' : '.'} Hourly dose: ${formatNumber(d)} ${drug.doseUnit} for ${formatNumber(parseFloat(weight))} kg.`
+    : msg);
+
+  if (d < drug.doseRange.min) {
+    return { type: 'info', message: withHourly(`Below typical range (${range})`) };
+  }
+  if (d > drug.doseRange.max * 1.5) {
+    return { type: 'danger', message: withHourly(`⚠ Significantly exceeds max dose (${drug.doseRange.max} ${drug.doseUnit})!`) };
+  }
+  if (d > drug.doseRange.max) {
+    return { type: 'warning', message: withHourly(`Exceeds typical max (${drug.doseRange.max} ${drug.doseUnit})`) };
+  }
+  return { type: 'success', message: withHourly(`Within range (${range})`) };
+}
+
+function getDoseRangePercent(drug, dose, weight) {
   if (!drug.doseRange || !dose) return 0;
-  const d = parseFloat(dose);
+  const d = doseInRangeUnit(drug, dose, weight);
   if (isNaN(d)) return 0;
   const range = drug.doseRange.max - drug.doseRange.min;
   const pct = ((d - drug.doseRange.min) / range) * 100;
@@ -950,6 +1042,10 @@ function openCalculator(drugKey) {
   state.calcMode = 'doseToRate';
   state.dose = '';
   state.rate = '';
+  // Each drug starts blank: a weight or a custom mix typed for the last drug can belong to another patient or bag.
+  state.weight = '';
+  state.presetCustomVol = '';
+  state.presetCustomAmt = '';
 
   // Set default volume
   const volumes = getAvailableVolumes(drug);
@@ -1174,6 +1270,16 @@ function normalizeToBaseMg(val, unit) {
   if (u === 'mcg') return num / 1000;
   if (u === 'g') return num * 1000;
   return num;
+}
+
+// Mass conversion between mcg, mg and g.
+function convertMassUnit(val, fromUnit, toUnit) {
+  return normalizeToBaseMg(val, fromUnit) / normalizeToBaseMg(1, toUnit);
+}
+
+// A basic formula unit selector value: the select on screen, else the last choice, else mg.
+function basicUnitValue(selectId, key) {
+  return document.getElementById(selectId)?.value || state.basicUnits?.[key] || 'mg';
 }
 
 function renderFentanylPanel(drug) {
@@ -2001,8 +2107,8 @@ function renderStandardPanel(drug) {
     `;
   }
 
-  // Weight input (if weight-based)
-  if (drug.weightBased) {
+  // Weight input (weight-based drugs and heparin in units/kg/hr mode)
+  if (needsPatientWeight(drug)) {
     html += `
       <div class="calc-section">
         <div class="calc-section-title">Patient Weight</div>
@@ -2134,8 +2240,8 @@ function renderStandardPanel(drug) {
               <div class="dose-range-marker" id="doseMarker" style="left: 0%"></div>
             </div>
             <div class="dose-range-labels">
-              <span>${drug.doseRange.min} ${doseUnit}</span>
-              <span>${drug.doseRange.max} ${doseUnit}</span>
+              <span>${drug.doseRange.min} ${drug.doseUnit}</span>
+              <span>${drug.doseRange.max} ${drug.doseUnit}</span>
             </div>
           </div>
         ` : ''}
@@ -3568,47 +3674,13 @@ function recalculate(drug) {
   // Standard or Custom drip concentration resolution
   let conc = null;
   if (state.selectedVolume === 'custom' || state.selectedConc === 'custom') {
-    const vol = parseFloat(state.presetCustomVol || (drug.concentrations[state.selectedVolume]?.[0]?.totalVol) || 250);
-    const amt = parseFloat(state.presetCustomAmt);
-
-    if (!isNaN(vol) && vol > 0 && !isNaN(amt) && amt > 0) {
-      let concMcg = 0;
-      let concMg = 0;
-      let concUnits = 0;
-
-      if (['weightPerMin', 'weightPerHour'].includes(drug.formulaType)) {
-        concMcg = (amt * 1000) / vol;
-        concMg = amt / vol;
-      } else if (['dosePerHour', 'dosePerMin'].includes(drug.formulaType)) {
-        concMg = amt / vol;
-        concMcg = (amt * 1000) / vol;
-      } else if (['heparin', 'unitsPerMin'].includes(drug.formulaType)) {
-        concUnits = amt / vol;
-      }
-
-      const concText = ['heparin', 'unitsPerMin'].includes(drug.formulaType)
-        ? `${formatNumber(concUnits)} U/cc`
-        : ['weightPerMin', 'weightPerHour'].includes(drug.formulaType)
-          ? `${formatNumber(concMcg)} mcg/cc (${formatNumber(concMg, 3)} mg/cc)`
-          : `${formatNumber(concMg, 3)} mg/cc`;
-
-      conc = {
-        label: 'Custom',
-        concMcgPerCc: concMcg,
-        concMgPerCc: concMg,
-        concUnitsPerCc: concUnits,
-        totalVol: vol,
-        drugMg: amt,
-        concNote: `Custom Mix (${concText})`
-      };
-
-      const summaryEl = document.getElementById('presetCustomConcSummary');
-      if (summaryEl) {
-        summaryEl.textContent = `Calculated Concentration: ${concText}`;
-      }
-    } else {
-      const summaryEl = document.getElementById('presetCustomConcSummary');
-      if (summaryEl) summaryEl.textContent = 'Please enter drug amount and solution volume above.';
+    const mix = resolveCustomMix(drug);
+    const summaryEl = document.getElementById('presetCustomConcSummary');
+    if (mix.conc) {
+      conc = mix.conc;
+      if (summaryEl) summaryEl.textContent = `Calculated Concentration: ${conc.concText}`;
+    } else if (summaryEl) {
+      summaryEl.textContent = customMixMissingText(mix.missing);
     }
   } else {
     const concs = (drug.concentrations[state.selectedVolume])
@@ -3626,7 +3698,7 @@ function recalculate(drug) {
 
     // Update dose warning
     const warningEl = document.getElementById('doseWarning');
-    const warning = getDoseWarning(drug, state.dose);
+    const warning = getDoseWarning(drug, state.dose, state.weight);
     if (warningEl && warning) {
       warningEl.innerHTML = `
         <div class="dose-warning ${warning.type}">
@@ -3641,7 +3713,7 @@ function recalculate(drug) {
     // Update dose range marker
     const markerEl = document.getElementById('doseMarker');
     if (markerEl && drug.doseRange) {
-      const pct = getDoseRangePercent(drug, state.dose);
+      const pct = getDoseRangePercent(drug, state.dose, state.weight);
       markerEl.style.left = `${pct}%`;
     }
 
@@ -3721,7 +3793,7 @@ function recalculate(drug) {
     `;
 
     // Show dose warning for reverse calc
-    const warning = getDoseWarning(drug, result.dose);
+    const warning = getDoseWarning(drug, result.dose, weight);
     if (warning) {
       resultEl.innerHTML += `
         <div class="dose-warning ${warning.type}" style="margin-top: 12px;">
@@ -3746,11 +3818,25 @@ function openDosingTable(drugKey) {
 
   state.selectedDrug = targetKey;
   const data = generateDosingTableData(drug);
-  if (!data || !data.rows || data.rows.length === 0) return;
+  if (!data) return;
 
   const overlay = document.getElementById('dosingTableOverlay');
   const sub = document.getElementById('dosingTableSub');
   const body = document.getElementById('dosingTableBody');
+
+  // The table needs an input that the calculator does not have yet: say which one.
+  if (data.message) {
+    if (sub) sub.textContent = `${drug.name} (${drug.generic})`;
+    body.innerHTML = `
+      <div class="dose-warning info">
+        <span class="dose-warning-icon">ℹ️</span>
+        <span>${data.message}</span>
+      </div>
+    `;
+    overlay.classList.add('open');
+    return;
+  }
+  if (!data.rows || data.rows.length === 0) return;
 
   if (sub) {
     sub.textContent = `${drug.name} (${drug.generic}) — ${data.concLabel} | Weight: ${data.weight ? data.weight + ' kg' : 'Standard'}`;
@@ -3786,7 +3872,7 @@ function openDosingTable(drugKey) {
           <thead>
             <tr>
               ${(data.customHeaders || [
-                `Column 1: Dose (${drug.doseUnit})`,
+                `Column 1: Dose (${data.doseUnit || drug.doseUnit})`,
                 `Column 2: Flow Rate (cc/hr)`,
                 `Column 3: Macro Drip (15 gtts/min)`,
                 `Column 4: Micro Drip (60 gtts/min)`,
@@ -3900,74 +3986,67 @@ function generateDosingTableData(drug) {
     return { drug, concLabel: `Tablet Strength: ${avail} ${availUnit}/tab`, weight: null, customHeaders, rows };
   }
 
-  if (drug.formulaType === 'liquidCalc') {
-    const avail = parseFloat(document.getElementById('basicAvailableDose')?.value) || drug.example?.available || 125;
-    const availVol = parseFloat(document.getElementById('basicAvailVol')?.value) || drug.example?.availVol || 5;
-    const conc = avail / availVol;
-    const doses = [50, 100, 125, 150, 200, 250, 300, 375, 500, 750, 1000];
-    const customHeaders = [
-      'Column 1: Prescribed Dose (mg)',
-      'Column 2: Required Volume (mL)',
-      'Column 3: Teaspoons (5 mL)',
-      'Column 4: Tablespoons (15 mL)',
-      'Column 5: Stock Concentration',
-      'Column 6: Computation Formula Proof'
-    ];
+  if (drug.formulaType === 'liquidCalc' || drug.formulaType === 'injectionCalc') {
+    const isLiquid = drug.formulaType === 'liquidCalc';
+    const avail = parseFloat(document.getElementById('basicAvailableDose')?.value) || drug.example?.available || (isLiquid ? 125 : 1000);
+    const availVol = parseFloat(document.getElementById('basicAvailVol')?.value) || drug.example?.availVol || (isLiquid ? 5 : 10);
+    // Same unit selectors as the calculator. The stock is converted to the ordered dose unit.
+    const presUnit = basicUnitValue('basicPrescribedUnit', 'prescribed');
+    const availUnit = basicUnitValue('basicAvailableUnit', 'available');
+    const availInPres = convertMassUnit(avail, availUnit, presUnit);
+    const conc = availInPres / availVol;
+    const stockText = presUnit === availUnit
+      ? `${avail} ${availUnit}`
+      : `${avail} ${availUnit} (${formatNumber(availInPres, 4)} ${presUnit})`;
+    const baseDoses = isLiquid
+      ? [50, 100, 125, 150, 200, 250, 300, 375, 500, 750, 1000]
+      : [100, 200, 250, 400, 500, 750, 1000, 1250, 1500, 2000];
+    // The base list is in mg and mcg. For an order in g, use the same amounts in g (mg / 1000).
+    const doses = presUnit === 'g' ? baseDoses.map(d => d / 1000) : baseDoses;
+    const customHeaders = isLiquid
+      ? [
+        `Column 1: Prescribed Dose (${presUnit})`,
+        'Column 2: Required Volume (mL)',
+        'Column 3: Teaspoons (5 mL)',
+        'Column 4: Tablespoons (15 mL)',
+        'Column 5: Stock Concentration',
+        'Column 6: Computation Formula Proof'
+      ]
+      : [
+        `Column 1: Prescribed Dose (${presUnit})`,
+        'Column 2: Injectable Volume (mL)',
+        `Column 3: Solution Conc (${presUnit}/mL)`,
+        'Column 4: Reconstituted Vial',
+        'Column 5: Target Dose',
+        'Column 6: Computation Formula Proof'
+      ];
     const rows = doses.map(d => {
-      const volReq = (d / avail) * availVol;
+      const volReq = (d / availInPres) * availVol;
+      const proof = `(${d} ${presUnit} ÷ ${formatNumber(availInPres, 4)} ${presUnit}) × ${availVol} mL = ${formatNumber(volReq, 2)} mL`;
+      const cols = isLiquid
+        ? [`${d} ${presUnit}`, `${formatNumber(volReq, 2)} mL`, `${formatNumber(volReq / 5, 1)} tsp`, `${formatNumber(volReq / 15, 1)} tbsp`, `${formatNumber(conc, 4)} ${presUnit}/mL`, proof]
+        : [`${d} ${presUnit}`, `${formatNumber(volReq, 2)} mL`, `${formatNumber(conc, 4)} ${presUnit}/mL`, `Vial ${avail} ${availUnit}/${availVol} mL`, `${d} ${presUnit} Dose`, proof];
       return {
         dose: d,
-        doseFormatted: `${d} mg`,
+        doseFormatted: cols[0],
         rate: volReq,
-        rateFormatted: `${formatNumber(volReq, 2)} mL`,
-        macroGttsFormatted: `${formatNumber(volReq / 5, 1)} tsp`,
-        microGttsFormatted: `${formatNumber(volReq / 15, 1)} tbsp`,
-        hourlyDrugFormatted: `${formatNumber(conc, 2)} mg/mL`,
-        formulaProof: `(${d} mg ÷ ${avail} mg) × ${availVol} mL = ${formatNumber(volReq, 2)} mL`,
-        col1: `${d} mg`,
-        col2: `${formatNumber(volReq, 2)} mL`,
-        col3: `${formatNumber(volReq / 5, 1)} tsp`,
-        col4: `${formatNumber(volReq / 15, 1)} tbsp`,
-        col5: `${formatNumber(conc, 2)} mg/mL`,
-        col6: `(${d} mg ÷ ${avail} mg) × ${availVol} mL = ${formatNumber(volReq, 2)} mL`
+        rateFormatted: cols[1],
+        macroGttsFormatted: cols[2],
+        microGttsFormatted: cols[3],
+        hourlyDrugFormatted: cols[4],
+        formulaProof: proof,
+        col1: cols[0],
+        col2: cols[1],
+        col3: cols[2],
+        col4: cols[3],
+        col5: cols[4],
+        col6: cols[5]
       };
     });
-    return { drug, concLabel: `Stock: ${avail} mg / ${availVol} mL (${formatNumber(conc, 2)} mg/mL)`, weight: null, customHeaders, rows };
-  }
-
-  if (drug.formulaType === 'injectionCalc') {
-    const avail = parseFloat(document.getElementById('basicAvailableDose')?.value) || drug.example?.available || 1000;
-    const availVol = parseFloat(document.getElementById('basicAvailVol')?.value) || drug.example?.availVol || 10;
-    const conc = avail / availVol;
-    const doses = [100, 200, 250, 400, 500, 750, 1000, 1250, 1500, 2000];
-    const customHeaders = [
-      'Column 1: Prescribed Dose (mg)',
-      'Column 2: Injectable Volume (mL)',
-      'Column 3: Solution Conc (mg/mL)',
-      'Column 4: Reconstituted Vial',
-      'Column 5: Target Dose',
-      'Column 6: Computation Formula Proof'
-    ];
-    const rows = doses.map(d => {
-      const volReq = (d / avail) * availVol;
-      return {
-        dose: d,
-        doseFormatted: `${d} mg`,
-        rate: volReq,
-        rateFormatted: `${formatNumber(volReq, 2)} mL`,
-        macroGttsFormatted: `${formatNumber(conc, 2)} mg/mL`,
-        microGttsFormatted: `Vial ${avail}mg/${availVol}mL`,
-        hourlyDrugFormatted: `${d} mg Dose`,
-        formulaProof: `(${d} mg ÷ ${avail} mg) × ${availVol} mL = ${formatNumber(volReq, 2)} mL`,
-        col1: `${d} mg`,
-        col2: `${formatNumber(volReq, 2)} mL`,
-        col3: `${formatNumber(conc, 2)} mg/mL`,
-        col4: `Vial ${avail}mg/${availVol}mL`,
-        col5: `${d} mg Dose`,
-        col6: `(${d} mg ÷ ${avail} mg) × ${availVol} mL = ${formatNumber(volReq, 2)} mL`
-      };
-    });
-    return { drug, concLabel: `Vial: ${avail} mg in ${availVol} mL (${formatNumber(conc, 2)} mg/mL)`, weight: null, customHeaders, rows };
+    const concLabel = isLiquid
+      ? `Stock: ${stockText} / ${availVol} mL (${formatNumber(conc, 4)} ${presUnit}/mL)`
+      : `Vial: ${stockText} in ${availVol} mL (${formatNumber(conc, 4)} ${presUnit}/mL)`;
+    return { drug, concLabel, weight: null, customHeaders, rows };
   }
 
   if (drug.formulaType === 'ivFlowRateCalc') {
@@ -4043,35 +4122,47 @@ function generateDosingTableData(drug) {
 
   if (drug.formulaType === 'weightDoseCalc') {
     const dosePerKg = parseFloat(document.getElementById('basicDosePerKg')?.value) || drug.example?.dosePerKg || 15;
+    // Same unit selector as the calculator: mg/kg, mcg/kg or g/kg.
+    const unit = basicUnitValue('basicDosePerKgUnit', 'dosePerKg');
+    const altUnit = unit === 'mg' ? 'g' : 'mg';
     const weights = [5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
     const customHeaders = [
       'Column 1: Patient Weight (kg)',
-      'Column 2: Total Required Dose (mg)',
-      'Column 3: Gram Equivalent (g)',
+      `Column 2: Total Required Dose (${unit})`,
+      `Column 3: ${altUnit === 'g' ? 'Gram' : 'Milligram'} Equivalent (${altUnit})`,
       'Column 4: Dose/kg Specification',
       'Column 5: Regimen Note',
       'Column 6: Computation Formula Proof'
     ];
     const rows = weights.map(w => {
       const tot = dosePerKg * w;
+      const totAlt = convertMassUnit(tot, unit, altUnit);
+      const cols = [
+        `${w} kg`,
+        `${formatNumber(tot, 2)} ${unit}`,
+        `${formatNumber(totAlt, 3)} ${altUnit}`,
+        `${dosePerKg} ${unit}/kg`,
+        `Single: ${formatNumber(tot, 2)} ${unit}`,
+        `${dosePerKg} ${unit}/kg × ${w} kg = ${formatNumber(tot, 2)} ${unit}`
+      ];
       return {
         dose: w,
-        doseFormatted: `${w} kg`,
+        doseFormatted: cols[0],
         rate: tot,
-        rateFormatted: `${formatNumber(tot, 2)} mg`,
-        macroGttsFormatted: `${formatNumber(tot / 1000, 3)} g`,
-        microGttsFormatted: `${dosePerKg} mg/kg`,
-        hourlyDrugFormatted: `Single: ${formatNumber(tot, 2)} mg`,
-        formulaProof: `${dosePerKg} mg/kg × ${w} kg = ${formatNumber(tot, 2)} mg`,
-        col1: `${w} kg`,
-        col2: `${formatNumber(tot, 2)} mg`,
-        col3: `${formatNumber(tot / 1000, 3)} g`,
-        col4: `${dosePerKg} mg/kg`,
-        col5: `Single: ${formatNumber(tot, 2)} mg`,
-        col6: `${dosePerKg} mg/kg × ${w} kg = ${formatNumber(tot, 2)} mg`
+        rateFormatted: cols[1],
+        macroGttsFormatted: cols[2],
+        microGttsFormatted: cols[3],
+        hourlyDrugFormatted: cols[4],
+        formulaProof: cols[5],
+        col1: cols[0],
+        col2: cols[1],
+        col3: cols[2],
+        col4: cols[3],
+        col5: cols[4],
+        col6: cols[5]
       };
     });
-    return { drug, concLabel: `Prescribed: ${dosePerKg} mg/kg`, weight: null, customHeaders, rows };
+    return { drug, concLabel: `Prescribed: ${dosePerKg} ${unit}/kg`, weight: null, customHeaders, rows };
   }
 
   if (drug.formulaType === 'protocol') {
@@ -4131,13 +4222,18 @@ function generateDosingTableData(drug) {
 
   let conc = null;
   if (state.selectedVolume === 'custom' || state.selectedConc === 'custom') {
-    const vol = parseFloat(state.presetCustomVol || 250);
-    const amt = parseFloat(state.presetCustomAmt);
-    if (!isNaN(vol) && vol > 0 && !isNaN(amt) && amt > 0) {
-      const concMcg = (amt * 1000) / vol;
-      const concMg = amt / vol;
-      conc = { label: 'Custom', concMcgPerCc: concMcg, concMgPerCc: concMg, totalVol: vol, drugMg: amt, concNote: `Custom Mix (${formatNumber(concMcg)} mcg/cc)` };
+    const mix = resolveCustomMix(drug);
+    if (!mix.conc) {
+      return { drug, concLabel: 'Custom Mix', weight: null, rows: [], message: customMixMissingText(mix.missing, 'in the calculator first') };
     }
+    conc = mix.conc;
+  }
+
+  // Heparin units/kg/hr: rates depend on the weight, so the table uses only a weight that the user typed.
+  const heparinWeightMode = isHeparinWeightMode(drug);
+  const typedWeight = parseFloat(state.weight);
+  if (heparinWeightMode && !(typedWeight > 0)) {
+    return { drug, concLabel: '', weight: null, rows: [], message: 'Enter the patient weight in the calculator first.' };
   }
 
   if (!conc && drug.concentrations) {
@@ -4153,8 +4249,12 @@ function generateDosingTableData(drug) {
     conc = { label: 'Standard Mix', concMcgPerCc: 1000, concMgPerCc: 1, totalVol: 250, concNote: 'Standard Concentration' };
   }
 
-  const concVal = conc.concMcgPerCc || (conc.concMgPerCc ? conc.concMgPerCc * 1000 : 1000) || (conc.concUnitsPerCc || 1);
-  const concLabel = conc.concNote || `${conc.label || 'Standard'} (${formatNumber(concVal)} ${conc.concUnitsPerCc ? 'U/cc' : 'mcg/cc'})`;
+  // The divisor that the rate formula uses: units/cc for units drugs, mcg/cc for the others.
+  const concVal = isUnitsFormula(drug)
+    ? conc.concUnitsPerCc
+    : (conc.concMcgPerCc || (conc.concMgPerCc ? conc.concMgPerCc * 1000 : 1000));
+  const concLabel = conc.concNote || `${conc.label || 'Standard'} (${formatNumber(concVal)} ${isUnitsFormula(drug) ? 'U/cc' : 'mcg/cc'})`;
+  const tableDoseUnit = heparinWeightMode ? 'units/kg/hr' : drug.doseUnit;
 
   let minDose = drug.doseRange?.min || 0.01;
   let maxDose = drug.doseRange?.max || 3.0;
@@ -4169,7 +4269,12 @@ function generateDosingTableData(drug) {
 
   // Generate complete dose array without skipping any numbers
   const doseList = [];
-  if (minDose >= 1 && maxDose <= 50 && Number.isInteger(minDose) && Number.isInteger(maxDose)) {
+  if (heparinWeightMode) {
+    // Whole units/kg/hr steps whose hourly dose (dose x weight) stays inside the units/hr range.
+    for (let d = Math.ceil(minDose / weight); d <= Math.floor(maxDose / weight); d++) {
+      doseList.push(d);
+    }
+  } else if (minDose >= 1 && maxDose <= 50 && Number.isInteger(minDose) && Number.isInteger(maxDose)) {
     // Integer sequence 1, 2, 3, ..., 20 (no numbers skipped!)
     for (let d = minDose; d <= maxDose; d++) {
       doseList.push(d);
@@ -4225,10 +4330,9 @@ function generateDosingTableData(drug) {
         ? `(${d} × 60) ÷ ${formatNumber(mgPerCc, 3)} = ${formatNumber(rateVal, 2)} cc/hr`
         : `${d} ÷ ${formatNumber(mgPerCc, 3)} = ${formatNumber(rateVal, 2)} cc/hr`;
     } else if (drug.formulaType === 'heparin') {
-      const isWeight = state.heparinMode === 'unitsPerKgPerHr';
-      const hourlyUnits = isWeight ? d * weight : d;
+      const hourlyUnits = heparinWeightMode ? d * weight : d;
       hourlyDrugText = `${formatNumber(hourlyUnits)} Units/hr`;
-      proofText = isWeight
+      proofText = heparinWeightMode
         ? `(${d} × ${weight}) ÷ ${formatNumber(concVal)} = ${formatNumber(rateVal, 2)} cc/hr`
         : `${d} ÷ ${formatNumber(concVal)} = ${formatNumber(rateVal, 2)} cc/hr`;
     } else if (drug.formulaType === 'unitsPerMin') {
@@ -4239,7 +4343,7 @@ function generateDosingTableData(drug) {
 
     rows.push({
       dose: d,
-      doseFormatted: `${d} ${drug.doseUnit}`,
+      doseFormatted: `${d} ${tableDoseUnit}`,
       rate: rateVal,
       rateFormatted: formatNumber(rateVal, 2),
       macroGttsFormatted: formatNumber(macroGtts, 2),
@@ -4249,7 +4353,7 @@ function generateDosingTableData(drug) {
     });
   });
 
-  return { drug, concLabel, weight, rows };
+  return { drug, concLabel, weight, rows, doseUnit: tableDoseUnit };
 }
 
 function exportDosingTableCSV() {
@@ -4257,7 +4361,7 @@ function exportDosingTableCSV() {
   if (!drug) return;
 
   const data = generateDosingTableData(drug);
-  if (!data || !data.rows) return;
+  if (!data || !data.rows || data.rows.length === 0) return;
 
   // UTF-8 BOM so Excel opens special characters (* and /) cleanly
   let csv = "\uFEFF";
@@ -4267,7 +4371,7 @@ function exportDosingTableCSV() {
   csv += `Patient Weight: ${data.weight ? data.weight + ' kg' : 'Standard'}\n\n`;
 
   const headers = data.customHeaders || [
-    `Dose (${drug.doseUnit})`,
+    `Dose (${data.doseUnit || drug.doseUnit})`,
     `Flow Rate (cc/hr)`,
     `Macro Drip (15 gtts/min)`,
     `Micro Drip (60 gtts/min)`,
@@ -4302,10 +4406,10 @@ function copyDosingTableTSV() {
   if (!drug) return;
 
   const data = generateDosingTableData(drug);
-  if (!data || !data.rows) return;
+  if (!data || !data.rows || data.rows.length === 0) return;
 
   const headers = data.customHeaders || [
-    `Dose (${drug.doseUnit})`,
+    `Dose (${data.doseUnit || drug.doseUnit})`,
     `Flow Rate (cc/hr)`,
     `Macro Drip (15 gtts/min)`,
     `Micro Drip (60 gtts/min)`,
@@ -4341,10 +4445,10 @@ function printDosingTable() {
   if (!drug) return;
 
   const data = generateDosingTableData(drug);
-  if (!data || !data.rows) return;
+  if (!data || !data.rows || data.rows.length === 0) return;
 
   const headers = data.customHeaders || [
-    `Dose (${drug.doseUnit})`,
+    `Dose (${data.doseUnit || drug.doseUnit})`,
     `Flow Rate (cc/hr)`,
     `Macro Drip (15 gtts/min)`,
     `Micro Drip (60 gtts/min)`,
@@ -5063,6 +5167,17 @@ function recalculateCustomDrip() {
       const concMg = (totalMcg / 1000) / vol;
       concDisp.textContent = `Concentration: ${formatNumber(concPerCc)} mcg/mL (${formatNumber(concMg, 3)} mg/mL)`;
     }
+  }
+
+  if (!customDripUnitsMatch(unit, doseUnit)) {
+    const need = unit === 'units' ? 'a units dose unit (units/hr or units/kg/hr)' : 'a mcg, mg or g dose unit';
+    resultEl.innerHTML = `
+      <div class="dose-warning danger">
+        <span class="dose-warning-icon">🚨</span>
+        <span>The drug amount (${unit}) and the dose unit (${doseUnit}) do not match. Select ${need}.</span>
+      </div>
+    `;
+    return;
   }
 
   if (state.calcMode === 'doseToRate') {
