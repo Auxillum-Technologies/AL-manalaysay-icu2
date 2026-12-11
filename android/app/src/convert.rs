@@ -50,11 +50,16 @@ fn tone(t: Tone) -> i32 {
 }
 
 /// The value that a number field shows. While the user types, the field keeps the typed
-/// text (for example "0." or "25,000", which stores nothing) as long as it gives the same
-/// stored value.
-pub fn field_text(id: &str, stored: &str, typed: &HashMap<String, String>) -> String {
+/// text (for example "0." or "25,000", which stores nothing) as long as `stores` (the rule
+/// of the page that stores the text) gives the same stored value.
+pub fn field_text(
+    id: &str,
+    stored: &str,
+    typed: &HashMap<String, String>,
+    stores: fn(&str) -> String,
+) -> String {
     match typed.get(id) {
-        Some(t) if sanitize(t) == stored => t.clone(),
+        Some(t) if stores(t) == stored => t.clone(),
         _ => stored.to_string(),
     }
 }
@@ -107,8 +112,13 @@ fn empty(kind: &str) -> UiBlock {
     }
 }
 
-/// One `UiBlock` for each core block. `typed` holds the text that the user typed per field.
-pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
+/// One `UiBlock` for each core block. `typed` holds the text that the user typed per field,
+/// and `stores` is the rule that gives the stored value of a typed text.
+pub fn blocks(
+    page: &[Block],
+    typed: &HashMap<String, String>,
+    stores: fn(&str) -> String,
+) -> Vec<UiBlock> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut out = Vec::with_capacity(page.len());
     for b in page {
@@ -153,7 +163,7 @@ pub fn blocks(page: &[Block], typed: &HashMap<String, String>) -> Vec<UiBlock> {
                     label: ss(f.label.as_deref().unwrap_or("")),
                     suffix: ss(f.suffix.as_deref().unwrap_or("")),
                     placeholder: ss(&f.placeholder),
-                    value: field_text(&f.id, &f.value, typed).into(),
+                    value: field_text(&f.id, &f.value, typed, stores).into(),
                     a11y: ss(&f.accessible_label),
                     ..empty("field")
                 },
@@ -364,11 +374,33 @@ mod tests {
         let mut typed = HashMap::new();
         // A comma number stores nothing (as in the browser), and the field keeps the text.
         typed.insert("calcDose".to_string(), "25,000".to_string());
-        assert_eq!(field_text("calcDose", "", &typed), "25,000");
+        assert_eq!(field_text("calcDose", "", &typed, sanitize), "25,000");
         typed.insert("calcDose".to_string(), "0.".to_string());
-        assert_eq!(field_text("calcDose", "0.", &typed), "0.");
+        assert_eq!(field_text("calcDose", "0.", &typed, sanitize), "0.");
         // A preset button changed the stored value: the field shows the new value.
-        assert_eq!(field_text("calcDose", "10", &typed), "10");
+        assert_eq!(field_text("calcDose", "10", &typed, sanitize), "10");
+    }
+
+    #[test]
+    fn quick_reference_keeps_typed_text_that_stores_nothing() {
+        // A browser number input stores "" for "5." (review finding F6), and the field keeps
+        // showing "5." while the user types "5.5".
+        let mut typed = HashMap::new();
+        typed.insert("convKg".to_string(), "5.".to_string());
+        assert_eq!(
+            field_text("convKg", "", &typed, icudrip_core::quickref::input_value),
+            "5."
+        );
+        // A listener set the paired value: the field shows it.
+        assert_eq!(
+            field_text(
+                "convKg",
+                "2.27",
+                &typed,
+                icudrip_core::quickref::input_value
+            ),
+            "2.27"
+        );
     }
 
     #[test]

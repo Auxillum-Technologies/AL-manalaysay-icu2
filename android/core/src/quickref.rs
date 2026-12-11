@@ -40,16 +40,11 @@ impl Default for QuickRef {
     }
 }
 
-/// `true` when a browser number input keeps `text`: a valid number that is finite.
-/// A browser empties "1e400", "Infinity", and "NaN".
-fn keeps(text: &str) -> bool {
-    js::is_filled(text) && js::parse_input(text).is_finite()
-}
-
-/// The value that a browser number input keeps when a listener sets `text`.
-fn input_value(text: String) -> String {
-    if keeps(&text) {
-        text
+/// The value that a browser number input keeps for `text`: a valid floating-point number
+/// that is finite, else "". A browser empties "5.", " 70 ", "1e400", "Infinity", and "NaN".
+pub fn input_value(text: &str) -> String {
+    if js::is_html_number(text) && js::parse_input(text).is_finite() {
+        text.to_string()
     } else {
         String::new()
     }
@@ -143,7 +138,7 @@ impl QuickRef {
 
     fn put(&mut self, id: &str, text: String) {
         if let Some(i) = QuickRef::index(id) {
-            self.values[i] = input_value(text);
+            self.values[i] = input_value(&text);
         }
     }
 
@@ -164,11 +159,7 @@ impl QuickRef {
         let Some(i) = QuickRef::index(id) else {
             return false;
         };
-        self.values[i] = if keeps(text) {
-            text.trim().to_string()
-        } else {
-            String::new()
-        };
+        self.values[i] = input_value(text);
         let v = self.number(id);
         // `isNaN(v) ? '' : formatNumber(...)`
         let conv = |f: f64, decimals: usize| {

@@ -322,6 +322,19 @@ pub fn parse_input(text: &str) -> f64 {
     parse_float(t)
 }
 
+/// `true` when `text` is an HTML "valid floating-point number", which a browser number
+/// input keeps as its value: no spaces around it, and a digit after each ".". The
+/// calculators accept "5." while the user types; Quick Reference uses this stricter rule,
+/// as its paired fields copy the value at once.
+pub fn is_html_number(text: &str) -> bool {
+    let b = text.as_bytes();
+    text.trim() == text
+        && is_filled(text)
+        && b.iter()
+            .enumerate()
+            .all(|(i, &c)| c != b'.' || b.get(i + 1).is_some_and(u8::is_ascii_digit))
+}
+
 /// `true` when the website would treat the field as filled: the browser keeps
 /// the text of a valid number and empties any other text.
 pub fn is_filled(text: &str) -> bool {
@@ -481,6 +494,19 @@ mod tests {
         assert!(parse_input("").is_nan());
         assert!(parse_input("-").is_nan());
         assert!(parse_input("1e").is_nan());
+    }
+
+    #[test]
+    fn html_number_is_the_browser_number_input_rule() {
+        // HTML standard, "valid floating-point number": -?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?
+        for ok in ["70", "-5", "3.25", ".5", "-.5", "1e3", "1E-7", "0"] {
+            assert!(is_html_number(ok), "{ok}");
+        }
+        for bad in [
+            "5.", " 70 ", "70 ", " 70", "5.e2", "-", "", "abc", "25,000", "+5",
+        ] {
+            assert!(!is_html_number(bad), "{bad:?}");
+        }
     }
 
     #[test]

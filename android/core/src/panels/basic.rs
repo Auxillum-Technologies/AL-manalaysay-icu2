@@ -1157,13 +1157,8 @@ fn iv_flow_rate(session: &Session, fwd: bool) -> Option<Outcome> {
                 format!("{} mL over {} hrs", s(vol), s(hours)),
             ),
         ]);
-        // Website unit "mL/hr (cc/hr)", shown in mL.
-        let card = card(
-            "IV Infusion Flow Rate",
-            f(rate, 2),
-            "mL/hr (mL/hr)",
-            details,
-        );
+        // Website unit "mL/hr (cc/hr)": in mL it says the same unit twice, so the app shows it once.
+        let card = card("IV Infusion Flow Rate", f(rate, 2), "mL/hr", details);
         let steps = vec![
             step(
                 "Step 1: Clinical Values",

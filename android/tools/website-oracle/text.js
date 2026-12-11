@@ -2,7 +2,8 @@
 'use strict';
 
 // The app shows volumes in mL, never cc, and uses a plain "-" for the website's
-// en dash and em dash. This is the only change the app makes to website text.
+// en dash and em dash. A unit that says the same unit twice in mL ("cc/hr (mL/hr)")
+// shows once. This is the only change the app makes to website text.
 function toAppText(s) {
   return String(s)
     .replace(/mL \(cc\)/g, 'mL')
@@ -10,6 +11,7 @@ function toAppText(s) {
     .replace(/\bcc\b/g, 'mL')
     .replace(/(\d)\s*ml\b/g, '$1 mL')
     .replace(/\bml\b/g, 'mL')
+    .replace(/mL\/hr \(mL\/hr\)/g, 'mL/hr')
     .replace(/[–—]/g, '-');
 }
 

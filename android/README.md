@@ -126,11 +126,20 @@ The adb server uses port 5137, so it does not touch another adb server on the co
 - The app does not use a drop-down list or a popup window.
   On Slint 1.19.1, the Back key closes the app when a popup window is open.
   The app uses buttons and an in-window date and time editor instead.
+- The app is for the Philippines (Asia/Manila, UTC+8, no daylight saving time).
+  The IV end time adds the infusion minutes to the clock time and does not use time zone rules.
+  In a time zone with daylight saving time, an infusion that runs across the change shows an end time that is 1 hour different from the website.
 
 ## Differences from the website
 
 The app shows the same results as the website, with these deliberate differences.
+The ADR (`docs/adr/0001-android-app-in-rust-with-slint.md`) has the same list.
+Each difference that changes a page has an "app" record in the parity fixtures or a core test, and the test fails if the app goes back to the website behavior.
 
+- Volumes use mL, never cc.
+  A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".
+- An en dash or an em dash becomes "-".
+- The app leaves out the icons (emoji) and uses tone colours instead.
 - Every input resets when a calculator opens.
   The parity fixtures record this difference, and a test fails if the reset is not visible on the page.
   The website keeps the Custom Drip drug amount, drug unit, total volume, and dose unit, the heparin mode, and the Fentanyl concentration from the last calculator.
@@ -141,6 +150,22 @@ The app shows the same results as the website, with these deliberate differences
   The arrows keep their meaning, for example the steps in the Amiodarone note.
 - Quick Reference shows the basic formulas as cards with an "Open" button.
   The website shows them in a table, so the app does not show the table header "Formula | Core Equation | Launch".
+- The tablet dosing table and its export divide the dose by the tablet strength in mg, as the tablet calculator does.
+  The website table throws a ReferenceError (an undeclared `availUnit`).
+  Its code also divides by the strength in the unit of the strength, so 300 mcg/tab gives 0.21 tablets for 62.5 mg instead of 208.33.
+  The table fixtures take the tablet count from the dose divided by the strength, both in mg.
+- A weight or a dose of 0 or less shows a message, and the calculator shows no result.
+  The website shows a normal-looking rate: -70 kg and -5 mcg/kg/min give 26.25 mL/hr.
+  The dosing table reads such a weight as empty, as the website reads a weight of 0.
+  A weight above 300 kg stays a warning.
+- The Fentanyl syringe recommendation is the smallest standard syringe (1, 3, 5, 10, 20, 30, 50, or 60 mL) that holds the volume.
+  The website recommends a 5 mL syringe also for 10 mL.
+- The Vasopressin custom mix field says "units", not "mg".
+  The custom mix reads the amount in units and shows U/mL.
+- When the user clears the custom mix amount, the dose warning and the range marker go away.
+  The website keeps the old warning and marker on the page.
+- The heparin units/kg/hr dosing table has 30 rows or fewer.
+  For a weight below about 0.14 kg, the website table has more rows, and a very low weight can stop the page.
 
 A number with a comma, for example "25,000", stays empty, as on the website.
 The app does not read the comma as a decimal point or as a thousands separator.

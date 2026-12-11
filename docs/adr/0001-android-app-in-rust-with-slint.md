@@ -45,11 +45,22 @@ The Rust tests in `android/core/tests` play the same steps on the core and compa
 The expected values come only from the website, from standard formulas, or from the pharmacist-checked reference cases.
 They never come from the Rust code under test.
 
-The app changes the website text in these ways only:
+The app differs from the website in these ways only.
+The section "Differences from the website" in `android/README.md` has the same list, with the reason and the test for each.
 
 - Volumes use mL, never cc.
+  A unit that then says the same unit twice shows once.
 - An en dash or an em dash becomes "-".
 - The app leaves out the icons (emoji) and uses tone colours instead.
+- Every input resets when a calculator opens (captain decision O2).
+- The arrows "→" and "↔" become "->" and "<->".
+- Quick Reference shows the basic formulas as cards, without the table header.
+- The tablet dosing table divides the dose by the tablet strength in mg.
+- A weight or a dose of 0 or less shows a message and no result.
+- The Fentanyl syringe recommendation is the smallest standard syringe that holds the volume.
+- The Vasopressin custom mix field says "units", not "mg".
+- When the user clears the custom mix amount, the dose warning and the range marker go away.
+- The heparin units/kg/hr dosing table has 30 rows or fewer.
 
 ## Consequences
 

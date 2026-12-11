@@ -25,6 +25,8 @@ struct App {
     session: Session,
     /// The drug that the disclaimer opens after the user accepts it.
     pending: Option<String>,
+    /// The screen that opened the disclaimer and the calculator. Back returns to it.
+    opener: String,
     /// The text that the user typed per field id (see `convert::field_text`).
     typed: HashMap<String, String>,
     catalog: Catalog,
@@ -44,6 +46,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let app: Shared = Rc::new(RefCell::new(App {
         session: Session::new(),
         pending: None,
+        opener: "home".into(),
         typed: HashMap::new(),
         catalog: Catalog::new(),
         quick: QuickRef::new(),
@@ -256,7 +259,12 @@ fn go_back(ui: &MainWindow, a: &Shared) -> bool {
         }
         "calc" => {
             app.session.close();
-            ui.set_screen("home".into());
+            ui.set_screen(app.opener.as_str().into());
+            true
+        }
+        "disclaimer" => {
+            app.pending = None;
+            ui.set_screen(app.opener.as_str().into());
             true
         }
         _ => {
@@ -290,7 +298,10 @@ fn refresh_calc(ui: &MainWindow, app: &App) {
             ui.set_result_unit("".into());
         }
     }
-    convert::reconcile(&app.calc, convert::blocks(&page, &app.typed));
+    convert::reconcile(
+        &app.calc,
+        convert::blocks(&page, &app.typed, convert::sanitize),
+    );
 }
 
 fn open_table(ui: &MainWindow, app: &App) {
@@ -321,7 +332,8 @@ fn open_table(ui: &MainWindow, app: &App) {
     ui.set_table_title(convert::display(table::TITLE).into());
     ui.set_table_subtitle(convert::display(&t.subtitle()).into());
     ui.set_table_status("".into());
-    app.table.set_vec(convert::blocks(&page, &HashMap::new()));
+    app.table
+        .set_vec(convert::blocks(&page, &HashMap::new(), convert::sanitize));
     ui.set_screen("table".into());
 }
 
@@ -350,6 +362,7 @@ fn export_table(app: &App) -> String {
 
 fn open_entry(ui: &MainWindow, app: &mut App, key: &str) {
     app.pending = Some(key.to_string());
+    app.opener = ui.get_screen().to_string();
     // The liability disclaimer shows at each drug open, as on the website.
     ui.set_screen("disclaimer".into());
 }
@@ -357,7 +370,11 @@ fn open_entry(ui: &MainWindow, app: &mut App, key: &str) {
 fn refresh_quickref(app: &App) {
     convert::reconcile(
         &app.quickref,
-        convert::blocks(&app.quick.page(), &app.quick_typed),
+        convert::blocks(
+            &app.quick.page(),
+            &app.quick_typed,
+            icudrip_core::quickref::input_value,
+        ),
     );
 }
 

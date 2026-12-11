@@ -15,6 +15,14 @@
 // The runner also plays `steps` on a new website page and records that page under "app".
 // The app must show that page (not the website page) after the scenario steps. So the
 // expected app result still comes from the website code, never from the Rust code.
+//
+// Two more app rules make an "app" record when they change the page:
+// - A weight or a dose of 0 or less (POSITIVE_FIELDS) shows a message and no result
+//   (review finding F12). The app page is the website page with that field left empty;
+//   the parity test leaves out the message line.
+// - A suite can give a scenario `appEdit(page, oracle)`, with a `reason`. It returns the
+//   page that the app must show, made from the website page with an independent rule, or
+//   null when the rule does not change the page.
 
 'use strict';
 
@@ -75,13 +83,42 @@ function record(scenario, o) {
   return out;
 }
 
+const POSITIVE_FIELDS = new Set(['calcWeight', 'basicWeight', 'calcDose', 'fentanylDose', 'basicPrescribedDose',
+  'basicDosePerKg', 'basicTotalGivenDose']);
+const NOT_POSITIVE_REASON = 'review finding F12: a weight or a dose of 0 or less shows a message and no result';
+
+// The steps with each weight or dose of 0 or less typed as an empty field.
+function withoutNotPositive(steps) {
+  return steps.map(st => (st[0] === 'set' && POSITIVE_FIELDS.has(st[1]) && parseFloat(st[2]) <= 0
+    ? ['set', st[1], ''] : st));
+}
+
 function play(scenario) {
   const { o, steps } = playSteps(scenario.steps);
-  const out = { name: scenario.name, steps, ...record(scenario, o) };
+  const site = record(scenario, o);
+  const out = { name: scenario.name, steps, ...site };
+  const reasons = [];
+  let appSteps = scenario.steps;
   if (scenario.appDiffers) {
-    const { reason, steps: appSteps } = scenario.appDiffers;
-    const app = playSteps(appSteps);
-    out.app = { reason, steps: app.steps, ...record(scenario, app.o) };
+    reasons.push(scenario.appDiffers.reason);
+    appSteps = scenario.appDiffers.steps;
+  }
+  const positive = withoutNotPositive(appSteps);
+  if (JSON.stringify(positive) !== JSON.stringify(appSteps)) {
+    reasons.push(NOT_POSITIVE_REASON);
+    appSteps = positive;
+  }
+  const app = reasons.length ? playSteps(appSteps) : { o, steps };
+  let page = reasons.length ? record(scenario, app.o) : site;
+  if (scenario.appEdit) {
+    const edited = scenario.appEdit(page, app.o);
+    if (edited) {
+      reasons.push(scenario.appEdit.reason);
+      page = edited;
+    }
+  }
+  if (scenario.appDiffers || JSON.stringify(page) !== JSON.stringify(site)) {
+    out.app = { reason: reasons.join('; '), steps: app.steps, ...page };
   }
   return out;
 }

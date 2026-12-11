@@ -318,9 +318,23 @@ impl Session {
     /// The calculator screen: the header lines, then the panel with its results.
     pub fn page(&self) -> Vec<Block> {
         match self.drug {
-            Some(drug) => crate::limits::add_weight_warnings(crate::panels::page(self, drug)),
+            Some(drug) => {
+                crate::limits::add_field_messages(crate::panels::page(&self.accepted(), drug), self)
+            }
             None => Vec::new(),
         }
+    }
+
+    /// The inputs that the calculators read: a weight or a dose of 0 or less is empty
+    /// (see [`crate::limits::not_positive`]).
+    pub fn accepted(&self) -> Session {
+        let mut s = self.clone();
+        for (id, f) in &self.fields {
+            if crate::limits::not_positive(id, &f.value).is_some() {
+                s.set_field(id, "");
+            }
+        }
+        s
     }
 
     /// The header: name, generic name, and formulation.

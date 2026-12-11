@@ -239,10 +239,12 @@ pub fn page(session: &Session, drug: &Drug) -> Vec<Block> {
         });
         b.push(Block::Choices(options));
         if custom_selected(state) {
-            let unit = if drug.formula == Formula::Heparin {
-                "IU"
-            } else {
-                "mg"
+            // The website says "mg" for Vasopressin too, but the custom mix reads the amount
+            // in units (is_units_formula) and shows U/mL: the app says "units".
+            let unit = match drug.formula {
+                Formula::Heparin => "IU",
+                Formula::UnitsPerMin => "units",
+                _ => "mg",
             };
             b.push(Block::title("🧪 Custom Drug Incorporation"));
             b.push(number_field(

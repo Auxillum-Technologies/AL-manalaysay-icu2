@@ -160,6 +160,22 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
     b
 }
 
+/// Standard syringe sizes in mL, smallest first.
+const SYRINGE_SIZES_ML: [u32; 8] = [1, 3, 5, 10, 20, 30, 50, 60];
+
+/// The smallest standard syringe that holds `vol` mL. The website stops at "5 mL Syringe",
+/// also for a larger volume; the app names a syringe that holds the volume.
+fn syringe_for(vol: f64) -> String {
+    match SYRINGE_SIZES_ML
+        .iter()
+        .find(|&&size| vol <= f64::from(size))
+    {
+        Some(1) => "1 mL Tuberculin Syringe".into(),
+        Some(size) => format!("{size} mL Syringe"),
+        None => "More than 60 mL: use more than one syringe".into(),
+    }
+}
+
 fn step(title: &str, description: String, math: String) -> Step {
     Step {
         title: title.into(),
@@ -260,13 +276,7 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
         }
         let vol = dose / conc;
         let dose_mg = dose / 1000.0;
-        let syringe = if vol <= 1.0 {
-            "1 mL Tuberculin Syringe"
-        } else if vol <= 3.0 {
-            "3 mL Syringe"
-        } else {
-            "5 mL Syringe"
-        };
+        let syringe = syringe_for(vol);
         card = ResultCard {
             label: "Required Volume to Draw".into(),
             value: format_number(vol, 2),
@@ -280,7 +290,7 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
                     "Solution Concentration".into(),
                     format!("{} mcg/mL", s(conc)),
                 ),
-                ("Syringe Recommendation".into(), syringe.into()),
+                ("Syringe Recommendation".into(), syringe.clone()),
                 (
                     "Formula Proof".into(),
                     format!("{} mcg ÷ {} mcg/mL", s(dose), s(conc)),
@@ -315,7 +325,7 @@ fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
                     "Select appropriate precision syringe to measure {} mL accurately",
                     format_number(vol, 2)
                 ),
-                syringe.into(),
+                syringe.clone(),
             ),
         ];
         final_value = format!("{} mL ({})", format_number(vol, 2), syringe);

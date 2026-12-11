@@ -18,6 +18,31 @@ function actions(o) {
 
 exports.actions = actions;
 
+// App rule (review finding F13): the syringe recommendation is the smallest standard
+// syringe that holds the volume. The website stops at "5 mL Syringe", also for 10 mL.
+// The volume comes from the dose and the concentration that the page shows.
+const SYRINGE_SIZES_ML = [1, 3, 5, 10, 20, 30, 50, 60];
+
+function syringeFor(vol) {
+  const size = SYRINGE_SIZES_ML.find(s => vol <= s);
+  if (size === undefined) return 'More than 60 mL: use more than one syringe';
+  return size === 1 ? '1 mL Tuberculin Syringe' : `${size} mL Syringe`;
+}
+
+function appSyringe(page) {
+  const lines = page.lines;
+  const i = lines ? lines.indexOf('Syringe Recommendation') : -1;
+  if (i < 0) return null;
+  const dose = parseFloat(lines[lines.indexOf('Target Dose') + 1]);
+  const conc = parseFloat(lines[lines.indexOf('Solution Concentration') + 1]);
+  const old = lines[i + 1];
+  const text = syringeFor(dose / conc);
+  if (text === old) return null;
+  // The formula steps and the final value also name the syringe.
+  return { ...page, lines: lines.map(l => l.split(old).join(text)) };
+}
+appSyringe.reason = 'review finding F13: the smallest standard syringe that holds the volume';
+
 exports.scenarios = ({ rng }) => {
   const r = rng(20261211);
   const open = ['call', 'openCalculator', 'fentanyl'];
@@ -67,8 +92,9 @@ exports.scenarios = ({ rng }) => {
     }
   }
 
-  // The syringe guide limits: up to 1 mL, up to 3 mL, then 5 mL.
-  for (const d of ['49.5', '50', '50.5', '149', '150', '150.5', '151', '1000']) {
+  // The syringe guide limits: up to 1 mL, up to 3 mL, up to 5 mL, then the larger sizes.
+  for (const d of ['49.5', '50', '50.5', '149', '150', '150.5', '151', '250', '250.5', '500', '1000', '3000',
+    '3000.5']) {
     out.push({ name: `fentanyl syringe dose ${d}`, steps: [open, reverse, ['set', 'fentanylDose', d], toggle] });
   }
 
@@ -95,5 +121,5 @@ exports.scenarios = ({ rng }) => {
     if (r.chance(0.2)) steps.push(toggle);
     out.push({ name: `fentanyl mixed #${i}`, steps });
   }
-  return out;
+  return out.map(sc => ({ ...sc, appEdit: appSyringe }));
 };

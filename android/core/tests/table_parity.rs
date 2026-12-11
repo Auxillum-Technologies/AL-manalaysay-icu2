@@ -10,7 +10,6 @@ use std::fs;
 use std::path::Path;
 
 use icudrip_core::js;
-use icudrip_core::model::{self, Formula};
 use icudrip_core::session::Session;
 use icudrip_core::table::{dosing_table, export_rows, table_data, DosingTable};
 use icudrip_core::view::normalize_line;
@@ -213,11 +212,7 @@ fn every_dosing_table_matches_the_website() {
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let sc: Value = serde_json::from_str(line).unwrap();
         let name = sc["name"].as_str().unwrap().to_string();
-        let key = sc["steps"][0][2].as_str().unwrap();
-        let formula = model::drug(key).unwrap().formula;
-        // The website tablet table throws a ReferenceError (undeclared availUnit); the
-        // fixture records it, and its data comes from the website code with that name supplied.
-        if sc.get("error").is_some() && formula != Formula::TabletCalc {
+        if sc.get("error").is_some() {
             failures.push(format!("{}: the website table threw {}", name, sc["error"]));
             continue;
         }

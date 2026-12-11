@@ -89,6 +89,11 @@ exports.scenarios = ({ rng }) => {
   out.push({ name: 'map large and non-finite values', steps: [['call', 'renderQuickRef']], page: false,
     extra: run([['mapSys', '1e400'], ['mapDia', '-1e400'], ['mapSys', '1e308'], ['mapDia', '1e308'],
       ['mapDia', '-1e308'], ['mapSys', '-1e308']]) });
+  // A browser number input empties text that is not a valid floating-point number: a "."
+  // without a digit after it, and spaces around the number (review finding F6).
+  out.push({ name: 'text that a number input empties', steps: [['call', 'renderQuickRef']], page: false,
+    extra: run([['convKg', '5.'], ['convKg', '70'], ['convLb', ' 70 '], ['convC', '37.'], ['mapSys', '120'],
+      ['mapDia', '80.'], ['mapDia', ' 80'], ['pediaAge', '5. '], ['pediaAge', '.5'], ['convF', '5.e2']]) });
   // Random sequences over all inputs.
   for (let i = 0; i < 24; i++) {
     const actions = [];

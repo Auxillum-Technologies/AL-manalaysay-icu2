@@ -244,7 +244,7 @@ fn result(session: &Session, unit: &str, dose_u: &str, weight_based: bool) -> Ou
         ResultCard {
             label: "Calculated Flow Rate".into(),
             value: fmt(calc_rate),
-            unit: "mL/hr (mL/hr)".into(),
+            unit: "mL/hr".into(),
             details: vec![
                 ("Macro (15gtt)".into(), format!("{} gtts/min", fmt(gtts15))),
                 ("Macro (20gtt)".into(), format!("{} gtts/min", fmt(gtts20))),

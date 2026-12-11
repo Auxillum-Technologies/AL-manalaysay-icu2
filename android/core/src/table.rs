@@ -321,6 +321,8 @@ pub fn export_rows(table: &DosingTable) -> Vec<Vec<String>> {
 
 /// `generateDosingTableData(drug)` for the open drug.
 pub fn table_data(session: &Session) -> DosingTable {
+    let accepted = session.accepted();
+    let session = &accepted;
     let drug = session
         .drug
         .or_else(|| crate::model::drug("dopamine"))
@@ -398,8 +400,9 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
 }
 
 /// The website reads an undeclared `availUnit` in this branch and throws a ReferenceError
-/// (app.js generateDosingTableData, tabletCalc). The app uses the evident intent: the
-/// tablet strength unit from the unit selector, as the liquid branch declares it.
+/// (app.js generateDosingTableData, tabletCalc). The app uses the tablet strength unit from
+/// the unit selector, as the liquid branch declares it, and divides by the strength in mg,
+/// as the tablet calculator does.
 fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
     let avail = or(
         session.field_number("basicAvailableDose"),
@@ -411,6 +414,7 @@ fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
         "basicAvailableUnit",
         &session.state.basic_units.available,
     );
+    let avail_mg = convert_mass(avail, &avail_unit, "mg");
     let doses = [
         62.5, 125.0, 250.0, 375.0, 500.0, 625.0, 750.0, 875.0, 1000.0, 1250.0, 1500.0, 2000.0,
     ];
@@ -430,7 +434,7 @@ fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
     t.rows = doses
         .iter()
         .map(|&d| {
-            let tabs = d / avail;
+            let tabs = d / avail_mg;
             let whole = tabs.floor();
             let frac = tabs % 1.0;
             let frac_text = if frac == 0.0 {
@@ -450,9 +454,9 @@ fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
                     format!("{} mg", s(d)),
                     format!("{} Tabs", n2(tabs)),
                     format!("{} half-tabs", num(tabs * 2.0, 0)),
-                    format!("{} mg/tab", s(avail)),
+                    format!("{} mg/tab", s(avail_mg)),
                     frac_text,
-                    format!("{} mg ÷ {} mg/tab = {} Tabs", s(d), s(avail), n2(tabs)),
+                    format!("{} mg ÷ {} mg/tab = {} Tabs", s(d), s(avail_mg), n2(tabs)),
                 ],
             )
         })
@@ -1061,6 +1065,9 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     t
 }
 
+/// The most rows of a heparin units/kg/hr table.
+const HEPARIN_MAX_ROWS: usize = 30;
+
 /// The doses of a drip table, lowest to highest.
 fn dose_list(
     drug: &Drug,
@@ -1073,7 +1080,8 @@ fn dose_list(
     let is_integer = |x: f64| x.is_finite() && x.fract() == 0.0;
     if heparin_weight_mode {
         // units/kg/hr doses whose hourly dose (dose x weight) stays inside the units/hr range.
-        // The step is the smallest round step that keeps the table at 30 rows or fewer.
+        // The step is the smallest round step that keeps the table at 30 rows or fewer. A very
+        // low weight needs more rows than the largest step gives: the table stops at 30 rows.
         let lo = min_dose / weight;
         let hi = max_dose / weight;
         let steps = [
@@ -1086,7 +1094,7 @@ fn dose_list(
             .find(|&s| count(s) <= 30.0)
             .unwrap_or(steps[steps.len() - 1]);
         let mut k = (lo / step - 1e-9).ceil();
-        while k <= (hi / step + 1e-9).floor() {
+        while k <= (hi / step + 1e-9).floor() && doses.len() < HEPARIN_MAX_ROWS {
             doses.push(js::round(k * step * 100.0) / 100.0);
             k += 1.0;
         }
@@ -1121,4 +1129,26 @@ fn dose_list(
         }
     }
     doses
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heparin_units_per_kg_table_has_30_rows_or_fewer() {
+        // The website rule: "the smallest round step that keeps the table at 30 rows or
+        // fewer". At 0.01 kg no step keeps it there, and the website table has 401 rows.
+        for weight in ["0.01", "1e-7", "70"] {
+            let mut s = Session::new();
+            assert!(s.open("heparin"));
+            assert!(s.act("setHeparinMode", "unitsPerKgPerHr"));
+            assert!(s.set_field("calcWeight", weight));
+            let rows = table_data(&s).rows.len();
+            assert!(
+                (1..=HEPARIN_MAX_ROWS).contains(&rows),
+                "{weight} kg: {rows} rows"
+            );
+        }
+    }
 }

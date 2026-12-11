@@ -4,8 +4,14 @@
 //! 300 kg shows a warning. It does not block the calculation; the result stays visible,
 //! like the website dose-range warnings. The website has no weight limit, so the parity
 //! test removes this one line before it compares the app with the website.
+//!
+//! Weight and dose above 0 (review finding F12, as the spike core did): a weight or a dose
+//! of 0 or less shows a message after its field, and the calculator shows no result. The
+//! calculator reads such a field as empty. The website computes a normal-looking rate from
+//! a negative weight and a negative dose.
 
 use crate::js;
+use crate::session::Session;
 use crate::view::{Block, Tone};
 
 /// The highest patient weight in kg that shows no warning.
@@ -21,17 +27,67 @@ pub fn weight_warning(weight_text: &str) -> Option<&'static str> {
     (w.is_finite() && w > WEIGHT_WARNING_KG).then_some(WEIGHT_WARNING_TEXT)
 }
 
-/// Puts the weight warning after each patient weight field (a field in kg).
-pub fn add_weight_warnings(blocks: Vec<Block>) -> Vec<Block> {
+/// The message for a weight of 0 or less.
+pub const WEIGHT_NOT_POSITIVE_TEXT: &str =
+    "Weight must be more than 0 kg. Enter the patient weight.";
+
+/// The message for a dose of 0 or less.
+pub const DOSE_NOT_POSITIVE_TEXT: &str = "Dose must be more than 0. Enter the dose.";
+
+/// The weight and dose fields, by website element id, with the message for a value of 0
+/// or less.
+const POSITIVE_FIELDS: [(&str, &str); 7] = [
+    ("calcWeight", WEIGHT_NOT_POSITIVE_TEXT),
+    ("basicWeight", WEIGHT_NOT_POSITIVE_TEXT),
+    ("calcDose", DOSE_NOT_POSITIVE_TEXT),
+    ("fentanylDose", DOSE_NOT_POSITIVE_TEXT),
+    ("basicPrescribedDose", DOSE_NOT_POSITIVE_TEXT),
+    ("basicDosePerKg", DOSE_NOT_POSITIVE_TEXT),
+    ("basicTotalGivenDose", DOSE_NOT_POSITIVE_TEXT),
+];
+
+/// The message for the stored value of field `id` when it is a weight or a dose of 0 or
+/// less, or None.
+pub fn not_positive(id: &str, value: &str) -> Option<&'static str> {
+    let (_, text) = POSITIVE_FIELDS.iter().find(|(f, _)| *f == id)?;
+    let v = js::parse_float(value);
+    (v <= 0.0).then_some(*text)
+}
+
+/// `true` for a line that only the app shows: the weight warning and the messages for a
+/// weight or a dose of 0 or less.
+pub fn is_app_only_line(line: &str) -> bool {
+    [
+        WEIGHT_WARNING_TEXT,
+        WEIGHT_NOT_POSITIVE_TEXT,
+        DOSE_NOT_POSITIVE_TEXT,
+    ]
+    .contains(&line)
+}
+
+/// Puts the app-only messages after the fields of `session`: the weight warning after each
+/// patient weight field (a field in kg), and the message for a weight or a dose of 0 or
+/// less. `blocks` is the page of [`Session::accepted`], so each field shows the text of
+/// `session` again.
+pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
     let mut out = Vec::with_capacity(blocks.len() + 1);
-    for b in blocks {
-        let warning = match &b {
-            Block::Field(f) if f.suffix.as_deref() == Some("kg") => weight_warning(&f.value),
-            _ => None,
-        };
+    for mut b in blocks {
+        let mut message = None;
+        if let Block::Field(f) = &mut b {
+            if let Some(value) = session.field(&f.id) {
+                f.value = value.to_string();
+            }
+            message = match not_positive(&f.id, &f.value) {
+                Some(text) => Some((Tone::Danger, text)),
+                None if f.suffix.as_deref() == Some("kg") => {
+                    weight_warning(&f.value).map(|text| (Tone::Warning, text))
+                }
+                None => None,
+            };
+        }
         out.push(b);
-        if let Some(text) = warning {
-            out.push(Block::notice(Tone::Warning, text));
+        if let Some((tone, text)) = message {
+            out.push(Block::notice(tone, text));
         }
     }
     out
@@ -83,6 +139,83 @@ mod tests {
         assert!(warned(&lines("bicarb", &[("calcWeight", "301")])));
         assert!(!warned(&lines("bicarb", &[("calcWeight", "")])));
         assert!(!warned(&lines("bicarb", &[("calcWeight", "abc")])));
+    }
+
+    fn field_value(s: &Session, id: &str) -> Option<String> {
+        s.page().into_iter().find_map(|b| match b {
+            Block::Field(f) if f.id == id => Some(f.value),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn negative_weight_and_dose_show_messages_and_no_result() {
+        // The website shows 26.25 mL/hr here (5 x 70 x 60 / 800, signs cancel).
+        let l = lines("dopamine", &[("calcWeight", "-70"), ("calcDose", "-5")]);
+        assert!(!l.iter().any(|x| x == "Flow Rate"), "{l:?}");
+        assert!(!l.iter().any(|x| x == "26.25"));
+        let w = l
+            .iter()
+            .position(|x| x == WEIGHT_NOT_POSITIVE_TEXT)
+            .unwrap();
+        assert_eq!(l[w - 1], "kg");
+        assert!(l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT));
+    }
+
+    #[test]
+    fn zero_dose_shows_the_message() {
+        let l = lines("dopamine", &[("calcWeight", "70"), ("calcDose", "0")]);
+        assert!(l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT));
+        assert!(!l.iter().any(|x| x == WEIGHT_NOT_POSITIVE_TEXT));
+        assert!(!l.iter().any(|x| x == "Flow Rate"));
+    }
+
+    #[test]
+    fn the_field_keeps_the_typed_value() {
+        let mut s = Session::new();
+        assert!(s.open("dopamine"));
+        assert!(s.set_field("calcWeight", "-70"));
+        assert_eq!(field_value(&s, "calcWeight").as_deref(), Some("-70"));
+    }
+
+    #[test]
+    fn other_calculators_reject_a_weight_or_dose_of_0_or_less() {
+        for (drug, steps, text) in [
+            (
+                "fentanyl",
+                vec![("fentanylDose", "-50")],
+                DOSE_NOT_POSITIVE_TEXT,
+            ),
+            (
+                "customDrip",
+                vec![("calcWeight", "-1")],
+                WEIGHT_NOT_POSITIVE_TEXT,
+            ),
+            (
+                "potassium",
+                vec![("calcWeight", "-1")],
+                WEIGHT_NOT_POSITIVE_TEXT,
+            ),
+        ] {
+            let mut s = Session::new();
+            assert!(s.open(drug), "{drug}");
+            if drug == "fentanyl" {
+                assert!(s.act("setCalcMode", "rateToDose"));
+            }
+            for (id, v) in steps {
+                assert!(s.set_field(id, v), "{drug} {id}");
+            }
+            assert!(page_lines(&s.page()).iter().any(|x| x == text), "{drug}");
+        }
+    }
+
+    #[test]
+    fn the_dosing_table_reads_a_negative_weight_as_empty() {
+        // The website table uses 70 kg for an empty weight and for 0.
+        let mut s = Session::new();
+        assert!(s.open("dopamine"));
+        assert!(s.set_field("calcWeight", "-50"));
+        assert_eq!(crate::table::table_data(&s).weight, Some(70.0));
     }
 
     #[test]
