@@ -1078,26 +1078,28 @@ function renderIvVolumeTable(flowRate) {
     const endText = end ? window.IvEndTime.formatIvEndTime(end) : '—';
     return `
           <tr>
-            <td>${vol} mL</td>
-            <td>${formatNumber(hours, 2)} hrs (${hrsInt}h ${minsInt}m)</td>
-            <td>${endText}</td>
+            <td class="result-detail-value">${vol} mL</td>
+            <td class="result-detail-value">${formatNumber(hours, 2)} hrs (${hrsInt}h ${minsInt}m)</td>
+            <td class="result-detail-value">${endText}</td>
           </tr>`;
   }).join('');
 
   return `
     <div class="calc-section">
-      <div class="calc-section-title">Hours to Run at ${formatNumber(rate, 2)} cc/hr</div>
-      <table class="dosing-table">
+      <div class="hours-run-card">
+      <div class="result-label">Hours to Run at ${formatNumber(rate, 2)} cc/hr</div>
+      <table class="hours-run-table">
         <thead>
           <tr>
-            <th>Bag Volume</th>
-            <th>Hours to Run</th>
-            <th>Ends</th>
+            <th class="result-detail-label">Bag Volume</th>
+            <th class="result-detail-label">Hours to Run</th>
+            <th class="result-detail-label">Ends</th>
           </tr>
         </thead>
         <tbody>${rows}
         </tbody>
       </table>
+      </div>
       ${renderIvCustomResult(rate)}
     </div>`;
 }
@@ -1115,7 +1117,7 @@ function renderIvCustomResult(rate) {
   const dripType = dropFactor === 60 ? 'Micro drip' : 'Macro drip';
   const gttPerMin = (rate * dropFactor) / 60;
   return `
-      <div class="result-card" style="margin-top: 12px;">
+      <div class="result-card hours-result" style="margin-top: 12px;">
         <div class="result-label">Custom Bag Result: ${dripType} (${dropFactor} gtt/mL)</div>
         <div class="result-value">${formatNumber(hours, 2)} hrs</div>
         <div class="result-unit">${vol} mL at ${formatNumber(rate, 2)} cc/hr</div>
@@ -2154,13 +2156,13 @@ function renderStandardPanel(drug) {
     `;
   }
 
+  // Result area, directly below the dose (or rate) input
+  html += '<div id="calcResult"></div>';
+
   // Start time and custom volume, used by the hours-to-run table
   html += renderIvStartTimeSection();
   html += renderIvCustomVolumeInput();
   html += '<div id="ivVolumeTable"></div>';
-
-  // Result area
-  html += '<div id="calcResult"></div>';
 
   // Mixing instructions
   if (concs.length > 0) {

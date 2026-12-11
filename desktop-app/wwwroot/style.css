@@ -3288,3 +3288,43 @@ body {
   color: #E0F2FE;
   font-weight: 700;
 }
+
+
+/* ── Hours to Run: same text sizes as the Flow Rate card, teal color ── */
+.hours-run-card,
+.result-card.hours-result {
+  background: linear-gradient(135deg, #0F766E, #115E59);
+  color: var(--white);
+}
+
+.hours-run-card {
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  text-align: center;
+}
+
+.hours-run-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+
+.hours-run-table th {
+  font-weight: 600;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.hours-run-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hours-run-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Space between the result buttons and the start time section below them */
+#calcResult + .calc-section {
+  margin-top: 20px;
+}
