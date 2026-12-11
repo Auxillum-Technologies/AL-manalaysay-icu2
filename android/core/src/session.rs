@@ -227,6 +227,12 @@ impl Session {
             "ivCustomVolume" => s.iv_custom_volume = value,
             "ivDripSet" => s.iv_drip_set = value,
             "ivStart" => s.iv_start = value,
+            // In the browser, the inline onchange="setBasicUnit(...)" of each unit select also
+            // stores the unit, so it survives a mode change and a panel render (app.js 1439).
+            "basicPrescribedUnit" => s.basic_units.prescribed = value,
+            "basicAvailableUnit" => s.basic_units.available = value,
+            "basicDosePerKgUnit" => s.basic_units.dose_per_kg = value,
+            "basicTotalGivenUnit" => s.basic_units.total_given = value,
             _ => {}
         }
         true
@@ -300,7 +306,7 @@ impl Session {
     /// The calculator screen: the header lines, then the panel with its results.
     pub fn page(&self) -> Vec<Block> {
         match self.drug {
-            Some(drug) => crate::panels::page(self, drug),
+            Some(drug) => crate::limits::add_weight_warnings(crate::panels::page(self, drug)),
             None => Vec::new(),
         }
     }
@@ -312,5 +318,23 @@ impl Session {
 
     pub fn formula(&self) -> Option<Formula> {
         self.drug.map(|d| d.formula)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Website: each unit select has onchange="setBasicUnit('prescribed', this.value)"
+    // (app.js 1439), so the unit that the user picks survives a mode change.
+    #[test]
+    fn a_picked_unit_survives_a_mode_change() {
+        let mut s = Session::new();
+        assert!(s.open("tabletCalc"));
+        assert!(s.act("setBasicInput", "basicPrescribedUnit=g"));
+        assert_eq!(s.state.basic_units.prescribed, "g");
+        assert!(s.act("setCalcMode", "rateToDose"));
+        assert!(s.act("setCalcMode", "doseToRate"));
+        assert_eq!(s.field("basicPrescribedUnit"), Some("g"));
     }
 }

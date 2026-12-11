@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use icudrip_core::js;
+use icudrip_core::limits;
 use icudrip_core::session::Session;
 use icudrip_core::view::{page_lines, Block};
 use serde_json::Value;
@@ -54,7 +55,9 @@ pub fn check_scenario(sc: &Value) -> Result<(), String> {
     }
     if let Some(lines) = sc.get("lines") {
         let expected: Vec<String> = lines.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-        let actual = page_lines(&s.page());
+        // The weight warning above 300 kg is an app-only line (captain decision).
+        let actual: Vec<String> =
+            page_lines(&s.page()).into_iter().filter(|l| l != limits::WEIGHT_WARNING_TEXT).collect();
         if expected != actual {
             return Err(first_difference(&expected, &actual));
         }

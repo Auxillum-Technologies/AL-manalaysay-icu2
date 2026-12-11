@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod data;
 pub mod ivtime;
 pub mod js;
+pub mod limits;
 pub mod mathcalc;
 pub mod model;
 pub mod panels;
