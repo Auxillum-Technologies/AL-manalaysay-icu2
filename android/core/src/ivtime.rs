@@ -124,13 +124,13 @@ pub fn compute_end(start: &str, run_hours: f64) -> Option<DateTime> {
 /// `formatIvEndTime(date)`: for example "Mon 13 Oct, 2:30 PM".
 /// The start time as the app shows it, for example "Mon 12 Oct 2026, 10:17 AM".
 pub fn format_start(t: &DateTime) -> String {
-    let h12 = if t.hour % 12 == 0 { 12 } else { t.hour % 12 };
+    let h12 = if t.hour.is_multiple_of(12) { 12 } else { t.hour % 12 };
     let period = if t.hour >= 12 { "PM" } else { "AM" };
     format!("{} {} {} {}, {}:{:02} {}", DAYS[t.weekday()], t.day, MONTHS[(t.month - 1) as usize], t.year, h12, t.minute, period)
 }
 
 pub fn format_end(t: &DateTime) -> String {
-    let h12 = if t.hour % 12 == 0 { 12 } else { t.hour % 12 };
+    let h12 = if t.hour.is_multiple_of(12) { 12 } else { t.hour % 12 };
     let period = if t.hour >= 12 { "PM" } else { "AM" };
     format!("{} {} {}, {}:{:02} {}", DAYS[t.weekday()], t.day, MONTHS[(t.month - 1) as usize], h12, t.minute, period)
 }

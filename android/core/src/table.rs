@@ -650,6 +650,8 @@ fn electrolyte(drug: &'static Drug, weight: f64) -> DosingTable {
     t
 }
 
+// `!(x > 0.0)` is true for NaN, as `!(x > 0)` in app.js: an empty field is NaN.
+#[allow(clippy::neg_cmp_op_on_partial_ord)]
 fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
     let amount = js::parse_float(&state.custom_drug_amount);
     let vol = js::parse_float(&state.custom_total_vol);
@@ -719,6 +721,8 @@ fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
 }
 
 /// The drip table of the standard calculators.
+// `!(x > 0.0)` is true for NaN, as `!(x > 0)` in app.js: an empty field is NaN.
+#[allow(clippy::neg_cmp_op_on_partial_ord)]
 fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     let mut conc: Option<Conc> = None;
     if state.selected_volume == "custom" || state.selected_conc == ConcSelection::Custom {

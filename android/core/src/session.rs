@@ -123,6 +123,7 @@ pub struct FieldValue {
 
 /// The open calculator and its inputs.
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct Session {
     pub drug: Option<&'static Drug>,
     pub state: State,
@@ -133,11 +134,6 @@ pub struct Session {
     pub render_count: u64,
 }
 
-impl Default for Session {
-    fn default() -> Self {
-        Session { drug: None, state: State::default(), fields: BTreeMap::new(), render_count: 0 }
-    }
-}
 
 impl Session {
     pub fn new() -> Session {

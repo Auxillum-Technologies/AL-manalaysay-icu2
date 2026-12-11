@@ -82,7 +82,7 @@ fn js_digits(x: f64) -> Decimal {
     if exact.point == shortest.point && exact.digits.len() == k + 1 && exact.digits[k] == 5 {
         let low = exact.digits[..k].to_vec();
         if let Some(high) = increment(&low) {
-            let even = if low[k - 1] % 2 == 0 { low } else { high };
+            let even = if low[k - 1].is_multiple_of(2) { low } else { high };
             let mut candidate = Decimal { digits: even, point: shortest.point };
             while candidate.digits.last() == Some(&0) {
                 candidate.digits.pop();
@@ -148,7 +148,7 @@ pub fn to_fixed(x: f64, f: usize) -> String {
         match increment(&digits) {
             Some(d) => digits = d,
             None => {
-                digits = std::iter::once(1).chain(std::iter::repeat(0).take(digits.len())).collect();
+                digits = std::iter::once(1).chain(std::iter::repeat_n(0, digits.len())).collect();
                 int_len += 1;
             }
         }
@@ -280,7 +280,7 @@ pub fn parse_input(text: &str) -> f64 {
     if i != b.len() {
         return f64::NAN;
     }
-    parse_float(&t)
+    parse_float(t)
 }
 
 /// `true` when the website would treat the field as filled: the browser keeps
@@ -382,6 +382,8 @@ mod tests {
     // Expected values in this module are the results of the same expressions in node.
 
     #[test]
+    // 1125899906842624.25 is exact in f64 (the step is 0.25 above 2^50): keep the literal.
+    #[allow(clippy::excessive_precision)]
     fn to_string_follows_ecmascript() {
         assert_eq!(to_string(0.1 + 0.2), "0.30000000000000004");
         assert_eq!(to_string(1e21), "1e+21");
