@@ -1,0 +1,366 @@
+// One generic view for each kind of screen block that icudrip-core makes (core/src/view.rs).
+
+import { Theme } from "theme.slint";
+import { AppButton, AppInput } from "controls.slint";
+
+export struct UiChoice { lines: [string], active: bool, action: string, arg: string }
+export struct UiChoiceRow { items: [UiChoice] }
+export struct UiPair { label: string, value: string }
+export struct UiStep { title: string, description: string, math: string }
+export struct UiCells { cells: [string] }
+
+// kind: title, choices, field, datetime, button, notice, card, range, result, rows,
+//       formula, table, text.
+export struct UiBlock {
+    key: string,
+    kind: string,
+    tone: int,
+    title: string,
+    text: string,
+    id: string,
+    label: string,
+    suffix: string,
+    placeholder: string,
+    value: string,
+    a11y: string,
+    action: string,
+    arg: string,
+    primary: bool,
+    choice-rows: [UiChoiceRow],
+    pairs: [UiPair],
+    steps: [UiStep],
+    percent: float,
+    min-label: string,
+    max-label: string,
+    unit: string,
+    headers: [string],
+    cells: [UiCells],
+    column-width: length,
+}
+
+component Body inherits Text {
+    color: Theme.text;
+    font-size: Theme.font-body;
+    wrap: word-wrap;
+    accessible-role: text;
+    accessible-label: self.text;
+}
+
+component ChoiceButton inherits Rectangle {
+    in property <UiChoice> choice;
+    callback act(string, string);
+    // Same minimum and preferred width for each tile, so the tiles in one row get equal
+    // widths. (The layout starts each item at its minimum width, then adds the free space.)
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    border-radius: 10px;
+    background: choice.active ? Theme.tint : (touch.pressed ? Theme.page : Theme.surface);
+    border-width: choice.active ? 2px : 1px;
+    border-color: choice.active ? Theme.primary : Theme.line-strong;
+    accessible-role: button;
+    accessible-label: choice.lines.length > 0 ? choice.lines[0] : "";
+    accessible-description: choice.lines.length > 1 ? choice.lines[1] : "";
+    accessible-checkable: true;
+    accessible-checked: choice.active;
+    accessible-action-default => { act(choice.action, choice.arg); }
+    touch := TouchArea {
+        clicked => { root.act(root.choice.action, root.choice.arg); }
+    }
+    // The minimum height is on the layout, not on the Rectangle: a min-height on the
+    // Rectangle replaces the height that the lines need.
+    VerticalLayout {
+        min-height: Theme.touch;
+        padding: 8px;
+        spacing: 2px;
+        alignment: center;
+        for line[i] in root.choice.lines: Text {
+            text: line;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-size: i == 0 ? Theme.font-body : Theme.font-small;
+            font-weight: i == 0 ? 700 : 400;
+            color: i == 0 ? (root.choice.active ? Theme.primary-text : Theme.text) : Theme.muted;
+            accessible-role: none;
+        }
+    }
+}
+
+export component BlockView inherits VerticalLayout {
+    in property <UiBlock> block;
+    callback act(string, string);
+    callback field-edited(string, string);
+    callback field-focused(length, length);
+    callback open-datetime(string);
+
+    if block.kind == "title": Text {
+        text: block.title;
+        color: Theme.navy;
+        font-size: Theme.font-title;
+        font-weight: 700;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+
+    if block.kind == "text": Body {
+        text: block.text;
+        color: Theme.tone-fg(block.tone);
+        font-size: block.tone == 0 ? Theme.font-small : Theme.font-body;
+    }
+
+    if block.kind == "choices": VerticalLayout {
+        spacing: 8px;
+        for row in block.choice-rows: HorizontalLayout {
+            spacing: 8px;
+            for c in row.items: ChoiceButton {
+                choice: c;
+                act(a, b) => { root.act(a, b); }
+            }
+        }
+    }
+
+    if block.kind == "field": field := VerticalLayout {
+        spacing: 4px;
+        if block.label != "": Text {
+            text: block.label;
+            color: Theme.text-2;
+            font-size: Theme.font-small;
+            font-weight: 600;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        input := AppInput {
+            value: block.value;
+            placeholder: block.placeholder;
+            suffix: block.suffix;
+            a11y-label: block.a11y;
+            edited(t) => { root.field-edited(block.id, t); }
+            focus-changed(f) => {
+                if f { root.field-focused(self.absolute-position.y, self.height); }
+            }
+        }
+    }
+
+    if block.kind == "datetime": VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: block.label;
+            color: Theme.text-2;
+            font-size: Theme.font-small;
+            font-weight: 600;
+            accessible-role: none;
+        }
+        AppButton {
+            primary: false;
+            text: block.text;
+            a11y-label: block.a11y + ": " + block.text;
+            clicked => { root.open-datetime(block.id); }
+        }
+    }
+
+    if block.kind == "button": AppButton {
+        primary: block.primary;
+        text: block.title;
+        clicked => { root.act(block.action, block.arg); }
+    }
+
+    if block.kind == "notice" || block.kind == "card": Rectangle {
+        background: Theme.tone-bg(block.tone);
+        border-color: Theme.tone-border(block.tone);
+        border-width: 1px;
+        border-radius: Theme.radius;
+        accessible-role: groupbox;
+        accessible-label: block.title;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            if block.title != "": Text {
+                text: block.title;
+                color: Theme.tone-fg(block.tone);
+                font-size: Theme.font-body;
+                font-weight: 700;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+            Body {
+                text: block.text;
+                color: Theme.tone-fg(block.tone);
+                font-size: Theme.font-small;
+            }
+        }
+    }
+
+    if block.kind == "range": VerticalLayout {
+        spacing: 4px;
+        accessible-role: progress-indicator;
+        accessible-label: "Dose in the usual range";
+        accessible-value: Math.round(block.percent) + "%";
+        Rectangle {
+            height: 10px;
+            border-radius: 5px;
+            background: Theme.line;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(block.percent, 0, 100) / 100;
+                border-radius: 5px;
+                background: Theme.primary;
+            }
+            Rectangle {
+                x: parent.width * clamp(block.percent, 0, 100) / 100 - 3px;
+                y: -3px;
+                width: 6px;
+                height: 16px;
+                border-radius: 3px;
+                background: Theme.navy;
+            }
+        }
+        HorizontalLayout {
+            Text { text: block.min-label; color: Theme.muted; font-size: Theme.font-small; accessible-role: none; }
+            Text { text: block.max-label; color: Theme.muted; font-size: Theme.font-small; horizontal-alignment: right; accessible-role: none; }
+        }
+    }
+
+    if block.kind == "result": Rectangle {
+        background: Theme.navy-deep;
+        border-radius: Theme.radius;
+        accessible-role: groupbox;
+        accessible-label: block.title + ": " + block.value + " " + block.unit;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 4px;
+            Text { text: block.title; color: #BFDBFE; font-size: Theme.font-small; font-weight: 600; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: block.value; color: #FFFFFF; font-size: 34px; font-weight: 800; accessible-role: text; accessible-label: self.text; }
+                Text { text: block.unit; color: #DBEAFE; font-size: Theme.font-body; vertical-alignment: bottom; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            }
+            for p in block.pairs: HorizontalLayout {
+                spacing: 8px;
+                Text { text: p.label; color: #BFDBFE; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                Text { text: p.value; color: #FFFFFF; font-size: Theme.font-small; font-weight: 700; horizontal-alignment: right; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            }
+        }
+    }
+
+    if block.kind == "rows": Rectangle {
+        background: Theme.tone-bg(block.tone);
+        border-color: Theme.tone-border(block.tone);
+        border-width: 1px;
+        border-radius: Theme.radius;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            if block.title != "": Text {
+                text: block.title;
+                color: Theme.navy;
+                font-size: Theme.font-body;
+                font-weight: 700;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+            for p in block.pairs: HorizontalLayout {
+                spacing: 12px;
+                Text { text: p.label; width: 40%; color: Theme.muted; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                Text { text: p.value; color: Theme.tone-fg(block.tone); font-size: Theme.font-small; font-weight: 600; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            }
+        }
+    }
+
+    if block.kind == "formula": Rectangle {
+        background: Theme.surface;
+        border-color: Theme.line;
+        border-width: 1px;
+        border-radius: Theme.radius;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text { text: block.title; color: Theme.navy; font-size: Theme.font-body; font-weight: 700; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            Rectangle {
+                background: Theme.tint;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 10px;
+                    Text { text: block.text; color: Theme.primary-text; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                }
+            }
+            for s in block.steps: VerticalLayout {
+                spacing: 2px;
+                Text { text: s.title; color: Theme.text; font-size: Theme.font-small; font-weight: 700; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                if s.description != "": Text { text: s.description; color: Theme.muted; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                if s.math != "": Text { text: s.math; color: Theme.text-2; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: block.label; color: Theme.text-2; font-size: Theme.font-body; font-weight: 700; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                Text { text: block.value; color: Theme.primary-text; font-size: Theme.font-body; font-weight: 800; horizontal-alignment: right; accessible-role: text; accessible-label: self.text; }
+            }
+        }
+    }
+
+    if block.kind == "table": VerticalLayout {
+        spacing: 6px;
+        if block.title != "": Text {
+            text: block.title;
+            color: Theme.navy;
+            font-size: Theme.font-body;
+            font-weight: 700;
+            wrap: word-wrap;
+            accessible-role: text;
+            accessible-label: self.text;
+        }
+        // A plain Rectangle (not a layout) holds the Flickable, so the table width does not
+        // feed back into the page layout. Wide tables scroll sideways.
+        Rectangle {
+            height: grid.preferred-height;
+            flick := Flickable {
+                width: parent.width;
+                height: parent.height;
+                content-width: max(self.width, block.headers.length * block.column-width);
+                content-height: grid.preferred-height;
+                interactive: self.content-width > self.width;
+                grid := VerticalLayout {
+                    width: flick.content-width;
+                    accessible-role: table;
+                    accessible-label: block.title;
+                    Rectangle {
+                        background: Theme.tint;
+                        border-radius: 6px;
+                        HorizontalLayout {
+                            padding: 6px;
+                            for h in block.headers: Text {
+                                width: (flick.content-width - 12px) / max(1, block.headers.length);
+                                text: h;
+                                color: Theme.primary-text;
+                                font-size: 13px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                accessible-role: text;
+                                accessible-label: self.text;
+                            }
+                        }
+                    }
+                    for r[ri] in block.cells: Rectangle {
+                        background: Math.mod(ri, 2) == 1 ? Theme.page : Theme.surface;
+                        HorizontalLayout {
+                            padding: 6px;
+                            for c in r.cells: Text {
+                                width: (flick.content-width - 12px) / max(1, r.cells.length);
+                                text: c;
+                                color: Theme.text;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                                accessible-role: text;
+                                accessible-label: self.text;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

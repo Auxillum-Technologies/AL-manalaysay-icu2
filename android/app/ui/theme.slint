@@ -1,0 +1,53 @@
+// Fixed brand colours from the website style.css (finding F6: do not follow the system accent).
+
+export global Theme {
+    out property <color> primary: #2563EB;        // --blue-500
+    out property <color> primary-dark: #1D4ED8;   // --blue-600
+    out property <color> primary-text: #1E3A8A;  // --blue-800
+    out property <color> navy: #0F2B5B;           // --blue-900
+    out property <color> navy-deep: #023B72;      // --blue-950
+    out property <color> tint: #EFF6FF;           // --blue-50
+    out property <color> tint-border: #BFDBFE;    // --blue-200
+    out property <color> page: #F8FAFC;           // --slate-50
+    out property <color> surface: #FFFFFF;
+    out property <color> line: #E2E8F0;           // --slate-200
+    out property <color> line-strong: #CBD5E1;    // --slate-300
+    out property <color> text: #0F172A;           // --slate-900
+    out property <color> text-2: #334155;         // --slate-700
+    out property <color> muted: #64748B;          // --slate-500
+    out property <color> success: #047857;
+    out property <color> success-bg: #ECFDF5;
+    out property <color> warning: #B45309;
+    out property <color> warning-bg: #FFFBEB;
+    out property <color> danger: #B91C1C;
+    out property <color> danger-bg: #FEF2F2;
+
+    out property <length> font-body: 16px;
+    out property <length> font-small: 14px;
+    out property <length> font-title: 18px;
+    out property <length> radius: 12px;
+    out property <length> touch: 48px;
+
+    // Tone: 0 neutral, 1 info, 2 success, 3 warning, 4 danger.
+    public pure function tone-fg(tone: int) -> color {
+        if tone == 1 { return primary-text; }
+        if tone == 2 { return success; }
+        if tone == 3 { return warning; }
+        if tone == 4 { return danger; }
+        return text;
+    }
+    public pure function tone-bg(tone: int) -> color {
+        if tone == 1 { return tint; }
+        if tone == 2 { return success-bg; }
+        if tone == 3 { return warning-bg; }
+        if tone == 4 { return danger-bg; }
+        return surface;
+    }
+    public pure function tone-border(tone: int) -> color {
+        if tone == 1 { return tint-border; }
+        if tone == 2 { return #A7F3D0; }
+        if tone == 3 { return #FDE68A; }
+        if tone == 4 { return #FECACA; }
+        return line;
+    }
+}

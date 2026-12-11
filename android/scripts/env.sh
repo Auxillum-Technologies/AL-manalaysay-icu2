@@ -3,6 +3,8 @@
 
 ANDROID_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS_DIR="$ANDROID_ROOT/.tools"
+# Development headers for the desktop build of the app (install-tools.sh --host).
+HOST_DEPS="$TOOLS_DIR/hostdeps/root"
 
 # Pinned tool versions.
 CMDLINE_TOOLS_BUILD=17093898
@@ -17,9 +19,12 @@ export CARGO_HOME="$TOOLS_DIR/cargo"
 export JAVA_HOME="$TOOLS_DIR/jdk"
 export ANDROID_HOME="$TOOLS_DIR/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
+# The Slint Android backend compiles a Java helper against this jar. Name it explicitly:
+# cargo ndk -P 26 sets ANDROID_PLATFORM=26, and only the compile SDK platform is installed.
+export ANDROID_JAR="$ANDROID_HOME/platforms/android-$COMPILE_SDK/android.jar"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
 export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
-export ANDROID_AVD_HOME="$TOOLS_DIR/avd"
+export ANDROID_AVD_HOME="$TOOLS_DIR/android-user/avd"
 export ANDROID_USER_HOME="$TOOLS_DIR/android-user"
 export GRADLE_USER_HOME="$TOOLS_DIR/gradle"
 # A private adb server port, so this build does not touch another adb server.

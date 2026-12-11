@@ -5,3 +5,7 @@ target/
 local.properties
 .gradle/
 build/
+platform/app/src/main/jniLibs/
+platform/.gradle/
+platform/app/build/
+platform/build/
