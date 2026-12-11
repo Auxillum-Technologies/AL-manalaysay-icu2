@@ -403,12 +403,12 @@ function aboutPage() {
   }).join('\n');
   return layout({
     title: 'Author, testing, and references',
-    description: 'Learn about AL John P. Manalaysay, reported clinical testing, and the supplied ICU drug study bibliography.',
+    description: 'Read about anonymous authorship, reported clinical testing, and the supplied ICU drug study bibliography.',
     canonical: SITE + '/about/',
-    ld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'AboutPage', url: SITE + '/about/', about: { '@type': 'Person', name: 'AL John P. Manalaysay', jobTitle: 'ICU, dialysis, and transplant nurse' } }),
+    ld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'AboutPage', url: SITE + '/about/', about: { '@type': 'Organization', name: 'ICU Drip' } }),
     body: '<h1>Author, testing, and references</h1>' +
-      '<h2>Author</h2><p>AL John P. Manalaysay is an ICU, dialysis, and transplant nurse, as stated by the author.</p>' +
-      '<h2>Reported clinical testing and use</h2><p>AL John P. Manalaysay reports that nurses and doctors from SPMC tested the calculator and that it is currently used in clinical practice.</p>' +
+      '<h2>Author</h2><p>The author remains anonymous. Personal credentials and employment details are private.</p>' +
+      '<h2>Reported clinical testing and use</h2><p>The author reports testing by nurses and doctors and current clinical use. Tester identities and institutions are private.</p>' +
       '<p>This statement is an author report. Tester names, test methods, dates, and results are not published here. It does not establish institutional endorsement or independent clinical validation.</p>' +
       '<h2>Reference scope</h2><p>The author supplied the bibliography below for a study guide covering 19 critical care medications. It is not a source map for every calculator formula or concentration.</p>' +
       '<p>Publication details and page numbers are reproduced from the supplied list. They have not been independently checked. These editions include older material and do not establish current prescribing guidance.</p>' +
