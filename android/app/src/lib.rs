@@ -433,11 +433,35 @@ mod about_tests {
     // Android 0.1 review finding F14: the About text must be true. The app differs from the
     // website on purpose (see the README list of differences), so it must not say that it
     // gives the same results.
-    const MAIN: &str = include_str!("../ui/main.slint");
+    use super::MainWindow;
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
+    use slint::ComponentHandle;
 
     #[test]
     fn about_does_not_claim_the_same_results_as_the_website() {
-        assert!(!MAIN.contains("same results as the website"));
-        assert!(MAIN.contains("Some results differ from the website on purpose"));
+        i_slint_backend_testing::init_no_event_loop();
+        let ui = MainWindow::new().unwrap();
+        let w = ui.as_weak();
+        ui.on_open_tool(move |tool| w.unwrap().set_screen(tool));
+        ui.show().unwrap();
+
+        let about = ElementHandle::find_by_accessible_label(&ui, "About").next().unwrap();
+        about.invoke_accessible_default_action();
+        assert_eq!(ui.get_screen(), "about");
+
+        let shown: Vec<String> = ElementQuery::from_root(&ui)
+            .match_descendants()
+            .match_accessible_role(AccessibleRole::Text)
+            .find_all()
+            .iter()
+            .filter_map(|e| e.accessible_label())
+            .map(|l| l.to_string())
+            .collect();
+        assert!(shown.iter().any(|l| l.starts_with("A bedside calculator")), "{shown:?}");
+        assert!(!shown.iter().any(|l| l.contains("same results as the website")), "{shown:?}");
+        assert!(
+            shown.iter().any(|l| l.contains("Some results differ from the website on purpose")),
+            "{shown:?}"
+        );
     }
 }

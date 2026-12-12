@@ -30,3 +30,5 @@ slint-build = "=1.19.1"
 # Read the exported .xlsx back in the export tests (Android 0.1 review finding F13).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 roxmltree = "0.21"
+# Run MainWindow headless in the About test (Android 0.1 review finding F14).
+i-slint-backend-testing = "=1.19.1"
