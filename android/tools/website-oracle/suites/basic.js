@@ -182,5 +182,12 @@ exports.scenarios = ({ rng, createOracle }) => {
       }
     }
   }
+
+  // The weight warning above 300 kg, on each basic weight field.
+  for (const mode of ['doseToRate', 'rateToDose']) {
+    const steps = [...open('weightDoseBasic', mode), ['set', 'basicWeight', '350']];
+    steps.push(mode === 'doseToRate' ? ['set', 'basicDosePerKg', '15'] : ['set', 'basicTotalGivenDose', '300']);
+    out.push({ name: `weightDoseBasic ${mode} 350 kg shows the weight warning`, steps });
+  }
   return out;
 };

@@ -46,5 +46,16 @@ exports.scenarios = ({ rng }) => {
         ['set', 'calcBaseDeficit', r.pick(['', '0', '5', '12.5', '-3'])]],
     });
   }
+
+  // The weight warning above 300 kg and the message for a weight of 0 or less.
+  out.push({ name: 'potassium 350 kg shows the weight warning', appEdits: [appIvfVolume],
+    steps: [['call', 'openCalculator', 'potassium'], ['set', 'calcWeight', '350'], ['set', 'calcLabValue', '3.1'],
+      ['set', 'calcIvfVol', '500']] });
+  out.push({ name: 'sodium 350 kg shows the weight warning',
+    steps: [['call', 'openCalculator', 'sodium'], ['set', 'calcWeight', '350'], ['set', 'calcLabValue', '128.5']] });
+  out.push({ name: 'bicarb 350 kg shows the weight warning',
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', '350'], ['set', 'calcBaseDeficit', '5']] });
+  out.push({ name: 'bicarb -2 kg shows the weight message',
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', '-2'], ['set', 'calcBaseDeficit', '5']] });
   return out;
 };

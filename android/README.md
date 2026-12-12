@@ -141,37 +141,16 @@ The tests for the Android 0.1 review findings are in `android/core/tests/review_
   A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".
 - An en dash or an em dash becomes "-".
 - The app leaves out the icons (emoji) and uses tone colours instead.
-- Every input resets when a calculator opens.
-  The parity fixtures record this difference, and a test fails if the reset is not visible on the page.
-  The website keeps the Custom Drip drug amount, drug unit, total volume, and dose unit, the heparin mode, and the Fentanyl concentration from the last calculator.
-  The app clears them, so no typed value or unit carries over to the next drug (captain decision O2, 2026-12-11).
-  A kept mcg or mg unit can cause a 1000x dose error.
 - The app writes the arrow "→" as "->" and the two-way arrow "↔" as "<->".
   Roboto, the Android system font, has no arrow glyphs, and Android 8 shows an empty box for them.
   The arrows keep their meaning, for example the steps in the Amiodarone note.
 - Quick Reference shows the basic formulas as cards with an "Open" button.
   The website shows them in a table, so the app does not show the table header "Formula | Core Equation | Launch".
-- The tablet dosing table and its export divide the dose by the tablet strength in mg, as the tablet calculator does.
-  The website table throws a ReferenceError (an undeclared `availUnit`).
-  Its code also divides by the strength in the unit of the strength, so 300 mcg/tab gives 0.21 tablets for 62.5 mg instead of 208.33.
-  The table fixtures take the tablet count from the dose divided by the strength, both in mg.
-- While a weight or dose field holds a partial zero, the app shows no result and no message, because the user may still be typing a value below 1.
-  A partial zero is text of only the character "0" and at most one ".", with at least one character, for example "0", "0.", ".0", or "00".
-  Every other weight or dose of 0 or less, for example "-1" or "-0", shows a message, and the calculator shows no result.
-  The website shows a normal-looking rate: -70 kg and -5 mcg/kg/min give 26.25 mL/hr.
-  The dosing table reads such a weight as empty, as the website reads a weight of 0.
-  A weight above 300 kg stays a warning.
-- The Fentanyl syringe recommendation is the smallest standard syringe (1, 3, 5, 10, 20, 30, 50, or 60 mL) that holds the volume.
-  The website recommends a 5 mL syringe also for 10 mL.
-- The Vasopressin custom mix field says "units", not "mg".
-  The custom mix reads the amount in units and shows U/mL.
-- When the user clears the custom mix amount, the dose warning and the range marker go away.
-  The website keeps the old warning and marker on the page.
 - The heparin units/kg/hr dosing table has 30 rows or fewer.
   For a weight below about 0.14 kg, the website table has more rows, and a very low weight can stop the page.
-- A negative value in any other number field of a calculator shows the message "Value must not be negative. Check this field.", and the calculator shows no result (Android 0.1 review finding F1).
+- A negative value in a number field other than a weight or a dose shows the message "Value must not be negative. Check this field.", and the calculator shows no result (Android 0.1 review finding F1).
   This includes rates, volumes, concentrations, tablet strengths, and lab values, and also "-0".
-  The partial-zero rule above does not change.
+  A weight or a dose of 0 or less shows the same message as the website, for example "Weight must be more than 0 kg. Enter the patient weight.".
   The website calculates with the negative value: a Dopamine rate of -10 mL/hr gives -1.9048 mcg/kg/min, and a potassium lab value of -3 gives 126 mEq.
 - A number that is too large for the calculator, for example a pasted "1e400", is an empty field (review finding F10).
   The website shows "Infinity mL/hr".

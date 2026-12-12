@@ -444,10 +444,8 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> Result<DosingTable, Strin
     Ok(t)
 }
 
-/// The website reads an undeclared `availUnit` in this branch and throws a ReferenceError
-/// (app.js generateDosingTableData, tabletCalc). The app uses the tablet strength unit from
-/// the unit selector, as the liquid branch declares it, and divides by the strength in mg,
-/// as the tablet calculator does.
+/// app.js generateDosingTableData, tabletCalc: the tablet strength unit comes from the unit
+/// selector, and the dose is divided by the strength in mg, as the tablet calculator does.
 fn tablet(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
     let [avail] = needed(
         session,

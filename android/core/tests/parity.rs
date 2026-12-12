@@ -97,8 +97,8 @@ pub fn check_scenario(sc: &Value) -> Result<(), String> {
             .iter()
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
-        // The weight warning above 300 kg and the message for a weight or a dose of 0 or less
-        // are app-only lines (see limits.rs).
+        // The message for a negative value outside the weight and dose fields is an
+        // app-only line (see limits.rs).
         let actual: Vec<String> = page_lines(&s.page())
             .into_iter()
             .filter(|l| !limits::is_app_only_line(l))

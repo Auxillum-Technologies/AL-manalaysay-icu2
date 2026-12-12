@@ -8,16 +8,6 @@
 // - opened, sub, modal: whether the modal opens, its subtitle, and its body text lines;
 // - csv: the rows of the downloaded CSV, cell by cell, or null when nothing downloads.
 //
-// The tablet table (app.js generateDosingTableData, tabletCalc branch) reads `availUnit`,
-// which that branch never declares, so the website throws a ReferenceError there. It also
-// divides the dose in mg by the tablet strength in its own unit (300 mcg/tab gives 0.21
-// tabs for 62.5 mg). The app table is a deliberate difference (review finding F4): it
-// divides the dose by the strength in mg, as the tablet calculator does. For a tablet
-// scenario this suite therefore supplies `availUnit` (the same
-// basicUnitValue('basicAvailableUnit', 'available') that the liquid branch declares) and
-// gives the website code the strength in mg (1 mg = 1000 mcg, 1 g = 1000 mg). The subtitle
-// keeps the strength as the user typed it.
-//
 // appTable records the table that the app must show when it differs from the website table
 // by a deliberate rule (Android 0.1 review findings F2, F3, F4). It is made from the website
 // table and the website inputs with these rules, never from the Rust code:
@@ -173,22 +163,6 @@ function record(o) {
   for (const id of TABLE_FIELDS) if (o.has(id)) out.fields[id] = o.value(id);
 
   const drug = DRUGS[state.selectedDrug || 'dopamine'];
-  if (drug.formulaType === 'tabletCalc') {
-    const unit = s.basicUnitValue('basicAvailableUnit', 'available');
-    Object.defineProperty(s, 'availUnit', { configurable: true, get() { return unit; } });
-    const website = s.generateDosingTableData;
-    s.generateDosingTableData = (d) => {
-      const field = doc.getElementById('basicAvailableDose');
-      const typed = field.value;
-      const strength = parseFloat(typed) || d.example?.available || 250;
-      field.value = String(unit === 'mcg' ? strength / 1000 : unit === 'g' ? strength * 1000 : strength);
-      try {
-        return { ...website(d), concLabel: `Tablet Strength: ${strength} ${unit}/tab` };
-      } finally {
-        field.value = typed;
-      }
-    };
-  }
   try {
     o.call('generateDosingTableData', drug);
   } catch (e) {

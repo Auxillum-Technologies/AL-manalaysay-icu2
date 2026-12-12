@@ -18,31 +18,6 @@ function actions(o) {
 
 exports.actions = actions;
 
-// App rule (review finding F13): the syringe recommendation is the smallest standard
-// syringe that holds the volume. The website stops at "5 mL Syringe", also for 10 mL.
-// The volume comes from the dose and the concentration that the page shows.
-const SYRINGE_SIZES_ML = [1, 3, 5, 10, 20, 30, 50, 60];
-
-function syringeFor(vol) {
-  const size = SYRINGE_SIZES_ML.find(s => vol <= s);
-  if (size === undefined) return 'More than 60 mL: use more than one syringe';
-  return size === 1 ? '1 mL Tuberculin Syringe' : `${size} mL Syringe`;
-}
-
-function appSyringe(page) {
-  const lines = page.lines;
-  const i = lines ? lines.indexOf('Syringe Recommendation') : -1;
-  if (i < 0) return null;
-  const dose = parseFloat(lines[lines.indexOf('Target Dose') + 1]);
-  const conc = parseFloat(lines[lines.indexOf('Solution Concentration') + 1]);
-  const old = lines[i + 1];
-  const text = syringeFor(dose / conc);
-  if (text === old) return null;
-  // The formula steps and the final value also name the syringe.
-  return { ...page, lines: lines.map(l => l.split(old).join(text)) };
-}
-appSyringe.reason = 'review finding F13: the smallest standard syringe that holds the volume';
-
 // App rule (Android 0.1 review finding F3): the calculator never uses an example value for a blank
 // input. The website uses 50 mcg/mL for a blank or "0" concentration. The app shows a card
 // that asks for the concentration in place of the result. The concentration field starts
@@ -94,15 +69,10 @@ exports.scenarios = ({ rng }) => {
     extra: o => ({ actions: actions(o) }),
   });
 
-  // The website keeps the concentration when Fentanyl opens again. The app resets it
-  // (captain decision O2, 2026-12-11). The app must show the website page of a fresh open.
+  // The concentration resets when Fentanyl opens again (captain decision O2, 2026-12-11).
   out.push({
     name: 'fentanyl reopen resets fentanylConc',
     steps: [open, ['set', 'fentanylConc', '10'], ['call', 'openCalculator', 'dopamine'], open, ['set', 'fentanylVol', '5']],
-    appDiffers: {
-      reason: 'captain decision O2: every input resets when a calculator opens',
-      steps: [open, ['set', 'fentanylVol', '5']],
-    },
   });
 
   // Every concentration preset with every volume preset, and with every dose preset.
@@ -148,5 +118,5 @@ exports.scenarios = ({ rng }) => {
     if (r.chance(0.2)) steps.push(toggle);
     out.push({ name: `fentanyl mixed #${i}`, steps });
   }
-  return out.map(sc => ({ ...sc, appEdits: [appConcentration, appSyringe] }));
+  return out.map(sc => ({ ...sc, appEdits: [appConcentration] }));
 };

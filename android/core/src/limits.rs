@@ -1,22 +1,21 @@
-//! App-only safety limits. These are captain decisions, not website behaviour.
+//! Safety limits on the input fields.
 //!
 //! Patient weight (captain decision 2026-12-11, "weight limit 300kg"): a weight above
 //! 300 kg shows a warning. It does not block the calculation; the result stays visible,
-//! like the website dose-range warnings. The website has no weight limit, so the parity
-//! test removes this one line before it compares the app with the website.
+//! like the dose-range warnings. The website shows the same warning (website PR 6).
 //!
-//! Weight and dose above 0 (review finding F12, as the spike core did): the calculator
-//! reads a weight or a dose of 0 or less as empty, so it shows no result. A negative value
-//! also shows a message after its field. A partial zero (only "0" and at most one ".",
-//! for example "0.", ".0" or "00") shows no message, because the user may still be typing
-//! a value below 1. The website computes a normal-looking rate from a negative weight and
-//! a negative dose.
+//! Weight and dose above 0 (review finding F12): the calculator reads a weight or a dose
+//! of 0 or less as empty, so it shows no result, and the field shows a message. A partial
+//! zero (only "0" and at most one ".", for example "0.", ".0" or "00") shows no message,
+//! because the user may still be typing a value below 1. The website has the same rule and
+//! the same messages (website PR 6).
 //!
 //! Any other number field below 0 (Android 0.1 review finding F1): the calculator reads a negative
 //! value in any other number field as empty too, and shows a message after the field. "-0"
 //! counts as negative, as for the dose. 0 itself is not negative, so the partial-zero rule
-//! above does not change. The website computes negative results from negative values, for
-//! example -125 mL/hr from a total volume of -1000 mL.
+//! above does not change. This rule is app-only: the website computes negative results from
+//! negative values, for example -125 mL/hr from a total volume of -1000 mL. The parity test
+//! removes this message line before it compares the app with the website.
 
 use crate::js;
 use crate::session::Session;
@@ -85,16 +84,11 @@ fn is_partial_zero(value: &str) -> bool {
         && value.bytes().filter(|&c| c == b'.').count() <= 1
 }
 
-/// `true` for a line that only the app shows: the weight warning, the messages for a
-/// weight or a dose of 0 or less, and the message for a negative value.
+/// `true` for a line that only the app shows: the message for a negative value in a
+/// number field other than a weight or a dose. The website shows the weight warning and the
+/// messages for a weight or a dose of 0 or less too.
 pub fn is_app_only_line(line: &str) -> bool {
-    [
-        WEIGHT_WARNING_TEXT,
-        WEIGHT_NOT_POSITIVE_TEXT,
-        DOSE_NOT_POSITIVE_TEXT,
-        NEGATIVE_TEXT,
-    ]
-    .contains(&line)
+    line == NEGATIVE_TEXT
 }
 
 /// Puts the app-only messages after the fields of `session`: the weight warning after each
