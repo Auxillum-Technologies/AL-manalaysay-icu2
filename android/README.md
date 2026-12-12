@@ -136,6 +136,7 @@ The app shows the same results as the website, with these deliberate differences
 The ADR (`docs/adr/0001-android-app-in-rust-with-slint.md`) has the same list.
 Each difference that changes a page has an "app" record in the parity fixtures or a core test, and the test fails if the app goes back to the website behavior.
 The tests for the Android 0.1 review findings are in `android/core/tests/review_findings.rs`, `android/app/src/export.rs`, and `android/app/src/lib.rs`.
+The tests for the second Android review (findings F16 to F20) are in `android/core/tests/review2_findings.rs`.
 
 - Volumes use mL, never cc.
   A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".
@@ -154,6 +155,11 @@ The tests for the Android 0.1 review findings are in `android/core/tests/review_
   The website calculates with the negative value: a Dopamine rate of -10 mL/hr gives -1.9048 mcg/kg/min, and a potassium lab value of -3 gives 126 mEq.
 - A number that is too large for the calculator, for example a pasted "1e400", is an empty field (review finding F10).
   The website shows "Infinity mL/hr".
+- Text that is not a number, for example "5 mg", "1.2.3", "+5", or "1e400", is an empty field, and the field shows the message "Enter a number." (Android review 2 finding F20).
+  Text that can still become a number while the user types, for example "-", ".", or "5e", shows no message.
+- A result or a dosing table with a number that is not finite shows a message and no result (Android review 2 finding F20).
+  A finite value can overflow in a formula: a Dopamine dose of "1e308" at 70 kg gives "Infinity mL/hr" on the website.
+  The page shows "The result is too large to show. Check the values.", and the table has no rows and no export.
 - The calculator never fills a blank field with an example value (review findings F2 and F3).
   When a value that a result or a table needs is blank or not above 0, the app shows a message that asks for it.
   - The drip dosing table of a drug with a weight field needs the weight.
@@ -163,19 +169,36 @@ The tests for the Android 0.1 review findings are in `android/core/tests/review_
     The website shows "Weight: 70 kg" for these tables also.
   - The formula tables (tablet, liquid, injection, IV flow rate, drop rate, and weight-based dose) and the Fentanyl table ask for each blank input.
     The website uses example values: 250 mg/tab, 125 mg / 5 mL, 1000 mg / 10 mL, 1000 mL, 500 mL with 20 gtt/mL, 15 mg/kg, and 50 mcg/mL.
+  - In the Weight-Based Dosing mode "Total Dose -> Dose/kg", the table uses the calculated dose per kg, the total dose divided by the weight (Android review 2 finding F16).
+    This mode has no dose per kg field.
+    The website table uses 15 mg/kg.
   - The Fentanyl calculator shows "Enter Concentration or Tap a Preset" when the concentration is blank or 0.
     The website uses 50 mcg/mL.
     The concentration field starts at 50 mcg/mL, a standard stock, and keeps a blank value across a mode change.
   - The potassium IVF volume field starts empty, and the K⁺ result and the mixing volumes need a volume above 0.
     The website field starts at 250 mL and uses 250 mL for a blank field.
+    A patient type change keeps the typed volume (Android review 2 finding F17).
+    The website puts the field back to 250 mL.
 - The electrolyte calculators and Custom Drip have no dosing table (review finding F4).
   The app has no button that opens these tables.
   The old electrolyte table had rows of up to 100 mEq/hr of potassium, which is not safe.
 - A change of the heparin mode clears the dose (review finding F6).
   The website keeps the number: 1000 units/hr becomes 80000 units/hr after a change to units/kg/hr with 80 kg.
+- A Custom Drip unit change clears the number in that unit (Android review 2 finding F18).
+  A drug unit change clears the drug amount, and a dose unit change clears the dose.
+  The flow rate stays, because it is in mL/hr in each dose unit.
+  The website keeps the number: 5 mcg/kg/min becomes 5 mg/kg/min, and the flow rate becomes 5250 mL/hr in place of 5.25 mL/hr.
+- A lab value at or above the normal value shows a message and no result (Android review 2 finding F19).
+  The normal value is 4 mEq/L for K⁺ and 140 mEq/L for Na⁺.
+  The message is, for example, "The K⁺ level is at or above the normal value of 4 mEq/L. There is no deficit to replace."
+  The message shows also without a weight.
+  The website shows a deficit of 0, and for sodium a maintenance and a total replacement: Na⁺ 150 mEq/L at 60 kg gives "Total Replacement 120 mEq".
+- A lab value of 0 gives no result, as a weight of 0 does (Android review 2 finding F19).
+  The partial-zero rule applies, so "0" shows no message.
+  The website calculates with 0: K⁺ 0 mEq/L at 70 kg gives "K⁺ Deficit 84 mEq".
 - The app uses generic drug names, never brand names (review finding F7).
   The export file name uses the generic name, for example "ICU-Drip-norepinephrine-dosing-table.xlsx", as the website CSV file name does.
   The Fentanyl notice says "Naloxone", where the website says "Naloxone (Narcan)".
 
-A number with a comma, for example "25,000", stays empty, as on the website.
+A number with a comma, for example "25,000", stays empty, as on the website, and the field shows "Enter a number.".
 The app does not read the comma as a decimal point or as a thousands separator.

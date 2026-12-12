@@ -17,12 +17,19 @@
 //! - A table whose calculator has no weight field has no weight line.
 //! - The electrolyte calculators and Custom Drip have no table. No screen opens one, and
 //!   the website electrolyte table lists up to 100 mEq/hr of potassium.
+//!
+//! Deliberate differences from the website (Android review 2 findings F16, F20):
+//! - The Weight-Based Dosing table in the "Total Dose -> Dose/kg" mode uses the calculated
+//!   dose per kg (total dose divided by weight). That mode has no dose per kg field, and
+//!   the website uses the example 15 mg/kg.
+//! - A table with a number that is not finite has no rows and shows a message. The website
+//!   shows "Infinity mL/hr".
 
 use crate::calc::{self, Conc, CustomMix};
 use crate::js::{self, format_number};
 use crate::model::{Drug, Formula};
 use crate::panels::standard::needs_weight;
-use crate::session::{ConcSelection, HeparinMode, Session, State};
+use crate::session::{CalcMode, ConcSelection, HeparinMode, Session, State};
 use crate::view::normalize_line;
 
 /// The modal title (index.html).
@@ -364,7 +371,21 @@ pub fn table_data(session: &Session) -> DosingTable {
         | Formula::CustomDrip => Ok(DosingTable::new(drug, "", None)),
         _ => drip(&session.state, drug),
     };
-    result.unwrap_or_else(|message| DosingTable::with_message(drug, "", message))
+    match result {
+        Ok(t) if shows_non_finite(&t) => {
+            DosingTable::with_message(drug, "", crate::limits::TABLE_NOT_FINITE_TEXT.to_string())
+        }
+        Ok(t) => t,
+        Err(message) => DosingTable::with_message(drug, "", message),
+    }
+}
+
+/// `true` when the table text or its export shows a number that is not finite.
+fn shows_non_finite(t: &DosingTable) -> bool {
+    std::iter::once(t.subtitle())
+        .chain(t.lines())
+        .chain(export_rows(t).into_iter().flatten())
+        .any(|l| crate::limits::shows_non_finite(&l))
 }
 
 /// The text of a table message for the missing inputs, for example "Enter the total volume
@@ -713,21 +734,31 @@ fn drop_rate(session: &Session, drug: &'static Drug) -> Result<DosingTable, Stri
 }
 
 fn weight_dose(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
-    let [dose_per_kg] = needed(session, [("basicDosePerKg", "the dose per kilogram")])?;
-    let unit = basic_unit(
-        session,
-        "basicDosePerKgUnit",
-        &session.state.basic_units.dose_per_kg,
-    );
+    let units = &session.state.basic_units;
+    // "Dose/kg -> Total Dose" has the dose per kg field. "Total Dose -> Dose/kg" has the total
+    // given dose and the weight, so the table uses the dose per kg that the result shows
+    // (Android review 2 finding F16).
+    let (dose_per_kg, dose_text, unit) = if session.state.calc_mode == CalcMode::DoseToRate {
+        let [dose_per_kg] = needed(session, [("basicDosePerKg", "the dose per kilogram")])?;
+        let unit = basic_unit(session, "basicDosePerKgUnit", &units.dose_per_kg);
+        (dose_per_kg, s(dose_per_kg), unit)
+    } else {
+        let [total, weight] = needed(
+            session,
+            [
+                ("basicTotalGivenDose", "the total given dose"),
+                ("basicWeight", "the patient weight"),
+            ],
+        )?;
+        let unit = basic_unit(session, "basicTotalGivenUnit", &units.total_given);
+        let dose_per_kg = total / weight;
+        (dose_per_kg, num(dose_per_kg, 4), unit)
+    };
     let alt_unit = if unit == "mg" { "g" } else { "mg" };
     let weights = [
         5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0,
     ];
-    let mut t = DosingTable::new(
-        drug,
-        format!("Prescribed: {} {}/kg", s(dose_per_kg), unit),
-        None,
-    );
+    let mut t = DosingTable::new(drug, format!("Prescribed: {} {}/kg", dose_text, unit), None);
     t.custom_headers = Some([
         "Column 1: Patient Weight (kg)".to_string(),
         format!("Column 2: Total Required Dose ({})", unit),
@@ -752,11 +783,11 @@ fn weight_dose(session: &Session, drug: &'static Drug) -> Result<DosingTable, St
                     format!("{} kg", s(w)),
                     format!("{} {}", n2(tot), unit),
                     format!("{} {}", num(tot_alt, 3), alt_unit),
-                    format!("{} {}/kg", s(dose_per_kg), unit),
+                    format!("{} {}/kg", dose_text, unit),
                     format!("Single: {} {}", n2(tot), unit),
                     format!(
                         "{} {}/kg × {} kg = {} {}",
-                        s(dose_per_kg),
+                        dose_text,
                         unit,
                         s(w),
                         n2(tot),

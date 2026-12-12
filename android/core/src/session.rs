@@ -73,6 +73,9 @@ pub struct State {
     pub heparin_mode: HeparinMode,
     pub patient_type: PatientType,
     pub lab_value: String,
+    /// The potassium IVF volume text. A patient type change renders the panel again, so the
+    /// volume is kept here, as the weight and the lab value are (Android review 2 finding F17).
+    pub ivf_volume: String,
     pub base_deficit: String,
     /// The Fentanyl concentration text. It starts at "50" (the standard stock) and keeps
     /// a blank, so a panel render after a mode change does not fill it again.
@@ -102,6 +105,7 @@ impl Default for State {
             heparin_mode: HeparinMode::UnitsPerHr,
             patient_type: PatientType::Adult,
             lab_value: String::new(),
+            ivf_volume: String::new(),
             base_deficit: String::new(),
             fentanyl_conc: "50".into(),
             basic_units: BasicUnits::default(),
@@ -119,8 +123,13 @@ impl Default for State {
 /// An input field of the open panel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldValue {
+    /// The stored value: for a number field, the text of a valid number or "".
     pub value: String,
     pub kind: FieldKind,
+    /// The text that the user typed last. A number field with text that is not a number
+    /// stores "" in `value` and keeps the text here, so the field can show a message
+    /// (Android review 2 finding F20).
+    pub text: String,
 }
 
 /// The open calculator and its inputs.
@@ -178,8 +187,14 @@ impl Session {
         self.render_count += 1;
         let Some(drug) = self.drug else { return };
         for (id, value, kind) in crate::panels::panel_fields(drug, &self.state) {
-            self.fields
-                .insert(id.to_string(), FieldValue { value, kind });
+            self.fields.insert(
+                id.to_string(),
+                FieldValue {
+                    text: value.clone(),
+                    value,
+                    kind,
+                },
+            );
         }
     }
 
@@ -191,6 +206,12 @@ impl Session {
     /// `parseFloat(document.getElementById(id)?.value)`: NaN when the field is blank or absent.
     pub fn field_number(&self, id: &str) -> f64 {
         self.field(id).map(js::parse_float).unwrap_or(f64::NAN)
+    }
+
+    /// The text that the user typed last into the field `id`, or None when the panel has no
+    /// such field. For a number field it can be text that is not a number.
+    pub fn field_text(&self, id: &str) -> Option<&str> {
+        self.fields.get(id).map(|f| f.text.as_str())
     }
 
     /// The user types `text` into the field `id`. A number field keeps only a valid
@@ -205,6 +226,25 @@ impl Session {
             FieldKind::DateTime | FieldKind::Select => text.to_string(),
         };
         field.value = value.clone();
+        field.text = text.to_string();
+        // A deliberate difference (Android review 2 finding F18): a Custom Drip unit change
+        // clears the number in that unit, as a heparin mode change clears the dose (F6). The
+        // website keeps the number, so 5 mcg/kg/min becomes 5 mg/kg/min (1000 times more).
+        let cleared = match id {
+            "customDrugUnit" if value != crate::panels::custom_drip::drug_unit(&self.state) => {
+                self.state.custom_drug_amount.clear();
+                Some("customDrugAmount")
+            }
+            "customDoseUnit" if value != crate::panels::custom_drip::dose_unit(&self.state) => {
+                self.state.dose.clear();
+                Some("calcDose")
+            }
+            _ => None,
+        };
+        if let Some(f) = cleared.and_then(|c| self.fields.get_mut(c)) {
+            f.value.clear();
+            f.text.clear();
+        }
         // The 'input' and 'change' listeners of attachCalcListeners.
         let s = &mut self.state;
         match id {
@@ -212,6 +252,7 @@ impl Session {
             "calcDose" => s.dose = value,
             "calcRate" => s.rate = value,
             "calcLabValue" => s.lab_value = value,
+            "calcIvfVol" => s.ivf_volume = value,
             "calcBaseDeficit" => s.base_deficit = value,
             "customDrugAmount" => s.custom_drug_amount = value,
             "customDrugUnit" => s.custom_drug_unit = value,
@@ -323,12 +364,14 @@ impl Session {
         true
     }
 
-    /// The calculator screen: the header lines, then the panel with its results.
+    /// The calculator screen: the header lines, then the panel with its results. A result
+    /// that is not finite shows a message in its place (see [`crate::limits::refuse_non_finite`]).
     pub fn page(&self) -> Vec<Block> {
         match self.drug {
-            Some(drug) => {
-                crate::limits::add_field_messages(crate::panels::page(&self.accepted(), drug), self)
-            }
+            Some(drug) => crate::limits::refuse_non_finite(crate::limits::add_field_messages(
+                crate::panels::page(&self.accepted(), drug),
+                self,
+            )),
             None => Vec::new(),
         }
     }
