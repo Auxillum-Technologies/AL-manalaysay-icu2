@@ -91,13 +91,45 @@ pub fn is_app_only_line(line: &str) -> bool {
     line == NEGATIVE_TEXT
 }
 
+/// The dose fields that share one input wrapper with their unit select on the website
+/// (app.js renderBasicCalcPanel): (field id, unit select id). The website puts the field
+/// message after the wrapper, so after the unit select.
+const UNIT_SELECTS: [(&str, &str); 3] = [
+    ("basicPrescribedDose", "basicPrescribedUnit"),
+    ("basicDosePerKg", "basicDosePerKgUnit"),
+    ("basicTotalGivenDose", "basicTotalGivenUnit"),
+];
+
+/// `true` when `block` is the unit select `unit_id`: choices that set that field.
+fn is_unit_select(block: &Block, unit_id: &str) -> bool {
+    let Block::Choices(options) = block else {
+        return false;
+    };
+    let prefix = format!("{unit_id}=");
+    !options.is_empty()
+        && options
+            .iter()
+            .all(|o| o.action.name == "setBasicInput" && o.action.arg.starts_with(&prefix))
+}
+
 /// Puts the field messages after the fields of `session`: the weight warning after each
 /// patient weight field (a field in kg), and the message for a value that [`refused`]
-/// names. `blocks` is the page of [`Session::accepted`], so each field shows the text of
-/// `session` again.
+/// names. A field in [`UNIT_SELECTS`] has its message after its unit select when that
+/// select is the next block, as on the website. `blocks` is the page of
+/// [`Session::accepted`], so each field shows the text of `session` again.
 pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
     let mut out = Vec::with_capacity(blocks.len() + 1);
+    // A message that waits for the unit select of its field: (unit select id, notice).
+    let mut pending: Option<(&str, Block)> = None;
     for mut b in blocks {
+        if let Some((unit_id, notice)) = pending.take() {
+            if is_unit_select(&b, unit_id) {
+                out.push(b);
+                out.push(notice);
+                continue;
+            }
+            out.push(notice);
+        }
         let mut message = None;
         if let Block::Field(f) = &mut b {
             if let Some(value) = session.field(&f.id) {
@@ -116,10 +148,24 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
                 None => None,
             };
         }
+        let unit_select = match &b {
+            Block::Field(f) => UNIT_SELECTS
+                .iter()
+                .find(|(field, _)| *field == f.id)
+                .map(|(_, unit)| *unit),
+            _ => None,
+        };
         out.push(b);
         if let Some((tone, text)) = message {
-            out.push(Block::notice(tone, text));
+            let notice = Block::notice(tone, text);
+            match unit_select {
+                Some(unit_id) => pending = Some((unit_id, notice)),
+                None => out.push(notice),
+            }
         }
+    }
+    if let Some((_, notice)) = pending {
+        out.push(notice);
     }
     out
 }

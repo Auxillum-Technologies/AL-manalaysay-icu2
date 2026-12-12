@@ -52,6 +52,12 @@ exports.scenarios = ({ rng, createOracle }) => {
       name: 'heparin reopen resets heparin mode',
       steps: [hep, ['call', 'setHeparinMode', 'unitsPerKgPerHr'], ['call', 'openCalculator', 'dopamine'], hep, ...after],
     });
+    // The weight warning and the weight message in units/kg/hr.
+    const perKg = [hep, ['call', 'setHeparinMode', 'unitsPerKgPerHr']];
+    out.push({ name: 'heparin units/kg/hr 350 kg shows the weight warning',
+      steps: [...perKg, ['set', 'calcWeight', '350'], ['set', 'calcDose', '18']] });
+    out.push({ name: 'heparin units/kg/hr -1 kg shows the weight message',
+      steps: [...perKg, ['set', 'calcWeight', '-1'], ['set', 'calcDose', '18']] });
   }
 
   // A fixed grid: every drug, both modes, the formula steps on, with a preset mixture and a custom mix.

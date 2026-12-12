@@ -279,6 +279,9 @@ exports.scenarios = ({ rng, createOracle }) => {
   add('tabletCalc 500 mg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '500']]);
   add('tabletCalc 300 mcg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '300'], ['set', 'basicAvailableUnit', 'mcg']]);
   add('tabletCalc 0.5 g/tab', 'tabletCalc', [['set', 'basicAvailableDose', '0.5'], ['set', 'basicAvailableUnit', 'g']]);
+  // Unit conversions with float noise (1.005 g = 1004.9999999999999 mg).
+  add('tabletCalc 1.005 g/tab', 'tabletCalc', [['set', 'basicAvailableDose', '1.005'], ['set', 'basicAvailableUnit', 'g']]);
+  add('tabletCalc 0.07 mcg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '0.07'], ['set', 'basicAvailableUnit', 'mcg']]);
   add('liquidCalc default', 'liquidCalc');
   add('liquidCalc 250 mg / 10 mL', 'liquidCalc', [['set', 'basicAvailableDose', '250'], ['set', 'basicAvailVol', '10']]);
   add('liquidCalc order in g', 'liquidCalc', [['set', 'basicPrescribedUnit', 'g']]);

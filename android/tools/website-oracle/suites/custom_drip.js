@@ -75,6 +75,14 @@ exports.scenarios = ({ rng }) => {
   add('custom mismatch before dose', [open, ['set', 'customDrugAmount', '25000'], ['set', 'customDrugUnit', 'units'],
     ['set', 'customTotalVol', '500']]);
 
+  // The weight warning above 300 kg and the weight and dose messages, with a mixture and a
+  // /kg dose unit.
+  const mix = [open, ['set', 'customDrugAmount', '400'], ['set', 'customDrugUnit', 'mg'],
+    ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/kg/min']];
+  add('custom weight 350 shows the weight warning', [...mix, ['set', 'calcWeight', '350'], ['set', 'calcDose', '5']]);
+  add('custom weight -1 shows the weight message', [...mix, ['set', 'calcWeight', '-1'], ['set', 'calcDose', '5']]);
+  add('custom dose -1 shows the dose message', [...mix, ['set', 'calcWeight', '70'], ['set', 'calcDose', '-1']]);
+
   // The inputs stay in state across a mode change and across a new open.
   add('custom mode change keeps inputs', [open, ['set', 'customDrugAmount', '4'], ['set', 'customDrugUnit', 'mg'],
     ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '8'], reverse,

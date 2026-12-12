@@ -7,6 +7,7 @@
 //! - [`format_number`] is the website's `formatNumber(n, decimals)`.
 //! - [`parse_float`] is the global `parseFloat(string)`.
 //! - [`round`] is `Math.round(x)`.
+//! - [`to_string_12_significant`] is `String(parseFloat(x.toPrecision(12)))`.
 
 /// The exact decimal value of a finite, non-negative `f64`: significant digits
 /// (no leading or trailing zeros) and the decimal exponent of the first digit.
@@ -186,6 +187,41 @@ pub fn to_fixed(x: f64, f: usize) -> String {
     } else {
         format!("{}{}.{}", sign, &text[..int_len], &text[int_len..])
     }
+}
+
+/// `parseFloat(x.toPrecision(p))` for `p >= 1`: the exact value of `x` rounded to `p`
+/// significant digits, with a tie going to the larger magnitude, read back as a number.
+fn to_precision_value(x: f64, p: usize) -> f64 {
+    debug_assert!(p >= 1);
+    if !x.is_finite() || x == 0.0 {
+        return x;
+    }
+    let mut d = Decimal::exact(x.abs());
+    if d.digits.len() > p {
+        let up = d.digits[p] >= 5;
+        d.digits.truncate(p);
+        if up {
+            match increment(&d.digits) {
+                Some(v) => d.digits = v,
+                None => {
+                    d.digits = vec![1];
+                    d.point += 1;
+                }
+            }
+        }
+    }
+    let v = d.to_f64();
+    if x < 0.0 {
+        -v
+    } else {
+        v
+    }
+}
+
+/// `String(parseFloat(x.toPrecision(12)))`: 12 significant digits remove the float noise
+/// of a unit conversion (1.005 g gives 1004.9999999999999 mg, shown as "1005").
+pub fn to_string_12_significant(x: f64) -> String {
+    to_string(to_precision_value(x, 12))
 }
 
 /// The website's `formatNumber(n, decimals)`:
@@ -533,5 +569,27 @@ mod tests {
         assert_eq!(to_locale_12_significant(1000000.0), "1,000,000");
         assert_eq!(to_locale_12_significant(0.1 + 0.2), "0.3");
         assert_eq!(to_locale_12_significant(1234.5678), "1,234.5678");
+    }
+
+    #[test]
+    fn to_string_12_significant_matches_to_precision_12() {
+        // String(parseFloat(x.toPrecision(12))) in node.
+        assert_eq!(to_string_12_significant(1.005 * 1000.0), "1005");
+        assert_eq!(to_string_12_significant(-1.005 * 1000.0), "-1005");
+        assert_eq!(to_string_12_significant(0.07 / 1000.0), "0.00007");
+        assert_eq!(to_string_12_significant(0.0001 / 1000.0), "1e-7");
+        assert_eq!(to_string_12_significant(1e-7 * 1000.0), "0.0001");
+        assert_eq!(
+            to_string_12_significant(123456789012345.0 * 1000.0),
+            "123456789012000000"
+        );
+        assert_eq!(to_string_12_significant(250.0), "250");
+        assert_eq!(to_string_12_significant(0.5 * 1000.0), "500");
+        assert_eq!(to_string_12_significant(0.1 + 0.2), "0.3");
+        assert_eq!(to_string_12_significant(999999999999.5), "1000000000000");
+        assert_eq!(
+            to_string_12_significant(1.23456789012345e-30),
+            "1.23456789012e-30"
+        );
     }
 }
