@@ -16,6 +16,17 @@
 //! above does not change. This rule is app-only: the website computes negative results from
 //! negative values, for example -125 mL/hr from a total volume of -1000 mL. The parity test
 //! removes this message line before it compares the app with the website.
+//!
+//! A lab value of 0 (Android review 2 finding F19): the electrolyte calculators read a lab
+//! value of 0 as empty, as a weight or a dose of 0. The partial-zero rule applies, so "0"
+//! shows no message. The website computes a deficit from 0, for example 84 mEq of K+.
+//!
+//! Text that is not a number, and results that are not finite (Android review 2 finding F20):
+//! a number field with text that is not a number (for example "5 mg", "1.2.3", or "1e400")
+//! stores nothing, as a browser number input does, and shows a message after the field.
+//! Text that can still become a number ("-", ".", "5e") shows no message. A page or a
+//! dosing table whose numbers are not finite (a finite input such as "1e308" can overflow
+//! in a formula) shows a message in place of the result. The website shows "Infinity".
 
 use crate::js;
 use crate::session::Session;
@@ -56,6 +67,19 @@ const POSITIVE_FIELDS: [(&str, &str); 7] = [
 /// The message for a negative value in any other number field.
 pub const NEGATIVE_TEXT: &str = "Value must not be negative. Check this field.";
 
+/// The message for a lab value of 0.
+pub const LAB_NOT_POSITIVE_TEXT: &str = "Lab value must be more than 0 mEq/L. Enter the lab value.";
+
+/// The message after a number field whose text is not a number.
+pub const NOT_A_NUMBER_TEXT: &str = "Enter a number.";
+
+/// The message in place of a result whose numbers are not finite.
+pub const NOT_FINITE_TEXT: &str = "The result is too large to show. Check the values.";
+
+/// The message of a dosing table whose numbers are not finite.
+pub const TABLE_NOT_FINITE_TEXT: &str =
+    "The table values are too large to show. Check the values in the calculator.";
+
 /// The message for the stored value of field `id` when it is a weight or a dose of 0 or
 /// less, or None.
 pub fn not_positive(id: &str, value: &str) -> Option<&'static str> {
@@ -72,7 +96,27 @@ pub fn refused(id: &str, value: &str) -> Option<&'static str> {
         return Some(text);
     }
     let v = js::parse_float(value);
-    (v < 0.0 || (v == 0.0 && v.is_sign_negative())).then_some(NEGATIVE_TEXT)
+    if v < 0.0 || (v == 0.0 && v.is_sign_negative()) {
+        return Some(NEGATIVE_TEXT);
+    }
+    (id == "calcLabValue" && v == 0.0).then_some(LAB_NOT_POSITIVE_TEXT)
+}
+
+/// `true` when the typed `text` of a number field is not a number and cannot become one by
+/// more typing: the field stores nothing and shows [`NOT_A_NUMBER_TEXT`]. Text that a digit
+/// makes a number ("-", ".", "-.", "5e") is still being typed.
+fn is_not_a_number(text: &str) -> bool {
+    !text.trim().is_empty() && !js::is_filled(text) && !js::is_filled(&format!("{}0", text.trim()))
+}
+
+/// `true` when `line` shows a number that is not finite. Every number on a page goes through
+/// the JavaScript number formatting, which writes such a number as "Infinity" or "NaN".
+/// `formatNumber` writes NaN as "—" ([`js::format_number`]); no other text has that dash.
+pub fn shows_non_finite(line: &str) -> bool {
+    line.contains('—')
+        || line
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "Infinity" || word == "NaN")
 }
 
 /// `true` for a partial zero: text of only "0" and at most one ".", with at least one
@@ -85,10 +129,11 @@ fn is_partial_zero(value: &str) -> bool {
 }
 
 /// `true` for a line that only the app shows: the message for a negative value in a
-/// number field other than a weight or a dose. The website shows the weight warning and the
+/// number field other than a weight or a dose, the message for a lab value of 0, and the
+/// message for text that is not a number. The website shows the weight warning and the
 /// messages for a weight or a dose of 0 or less too.
 pub fn is_app_only_line(line: &str) -> bool {
-    line == NEGATIVE_TEXT
+    [NEGATIVE_TEXT, LAB_NOT_POSITIVE_TEXT, NOT_A_NUMBER_TEXT].contains(&line)
 }
 
 /// The dose fields that share one input wrapper with their unit select on the website
@@ -139,9 +184,13 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
                 FieldKind::Number => refused(&f.id, &f.value),
                 FieldKind::DateTime | FieldKind::Select => None,
             };
+            let typed = session.field_text(&f.id).unwrap_or_default();
             message = match refusal {
                 Some(_) if is_partial_zero(&f.value) => None,
                 Some(text) => Some((Tone::Danger, text)),
+                None if f.kind == FieldKind::Number && is_not_a_number(typed) => {
+                    Some((Tone::Danger, NOT_A_NUMBER_TEXT))
+                }
                 None if f.suffix.as_deref() == Some("kg") => {
                     weight_warning(&f.value).map(|text| (Tone::Warning, text))
                 }
@@ -166,6 +215,50 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
     }
     if let Some((_, notice)) = pending {
         out.push(notice);
+    }
+    out
+}
+
+/// When a block shows a number that is not finite, removes that block, every result block
+/// (result cards, range bars, rows, formula steps, tables, and cards), and the result
+/// buttons (the formula steps and the dosing table), and puts [`NOT_FINITE_TEXT`] in place
+/// of the first block that shows such a number. A result that looks finite can come from a
+/// value that is not: 5 mcg/kg/min at an infinite concentration gives 0 mL/hr. The input
+/// blocks and the notices stay. A page without such a number does not change.
+pub fn refuse_non_finite(blocks: Vec<Block>) -> Vec<Block> {
+    let is_input = |b: &Block| {
+        matches!(
+            b,
+            Block::Title(_) | Block::Choices(_) | Block::Field(_) | Block::Button { .. }
+        )
+    };
+    let bad = |b: &Block| !is_input(b) && b.lines().iter().any(|l| shows_non_finite(l));
+    if !blocks.iter().any(bad) {
+        return blocks;
+    }
+    let is_result = |b: &Block| match b {
+        Block::Button { action, .. } => {
+            action.name == "toggleFormulaBreakdown" || action.name == "openDosingTable"
+        }
+        Block::Result(_)
+        | Block::RangeBar { .. }
+        | Block::Rows { .. }
+        | Block::Formula { .. }
+        | Block::Table { .. }
+        | Block::Card { .. } => true,
+        _ => false,
+    };
+    let mut out = Vec::with_capacity(blocks.len());
+    let mut noted = false;
+    for b in blocks {
+        if bad(&b) {
+            if !noted {
+                out.push(Block::notice(Tone::Danger, NOT_FINITE_TEXT));
+                noted = true;
+            }
+        } else if !is_result(&b) {
+            out.push(b);
+        }
     }
     out
 }
@@ -274,9 +367,9 @@ mod tests {
     #[test]
     fn partial_zero_rule_for_each_typed_dose() {
         // Firstmate decision O2 (review gate 4): a partial zero shows no result and no
-        // message; ".05" gives a result; "-0" and "-1" give the message and no result;
-        // "0.0.1" is not a number, so the field is empty. Norepinephrine, 40 kg,
-        // 80 mcg/mL: 0.05 x 40 x 60 / 80 = 1.5 mL/hr.
+        // message; ".05" gives a result; "-0" and "-1" give the message and no result.
+        // "0.0.1" is not a number, so the field is empty (see the test below for its
+        // message). Norepinephrine, 40 kg, 80 mcg/mL: 0.05 x 40 x 60 / 80 = 1.5 mL/hr.
         for (typed, message, result) in [
             ("0", false, false),
             ("0.", false, false),
@@ -287,7 +380,6 @@ mod tests {
             ("00", false, false),
             (".05", false, true),
             ("-0", true, false),
-            ("0.0.1", false, false),
             ("-1", true, false),
         ] {
             let mut s = Session::new();
@@ -307,6 +399,22 @@ mod tests {
                 assert_eq!(l[i + 1].parse::<f64>(), Ok(1.5), "{typed:?}");
             }
         }
+    }
+
+    #[test]
+    fn text_that_is_not_a_number_shows_its_own_message() {
+        // "0.0.1" is not a partial zero (two "." and a "1"), and it is not a number. The
+        // field stays empty, and the field shows "Enter a number." (Android review 2 finding
+        // F20), not the message for a dose of 0 or less.
+        let mut s = Session::new();
+        assert!(s.open("levophed"));
+        assert!(s.set_field("calcWeight", "40"));
+        assert!(s.set_field("calcDose", "0.0.1"));
+        assert_eq!(s.field("calcDose"), Some(""));
+        let l = page_lines(&s.page());
+        assert!(l.iter().any(|x| x == NOT_A_NUMBER_TEXT), "{l:?}");
+        assert!(!l.iter().any(|x| x == DOSE_NOT_POSITIVE_TEXT), "{l:?}");
+        assert!(!l.iter().any(|x| x == "Flow Rate"), "{l:?}");
     }
 
     #[test]
@@ -398,7 +506,9 @@ mod tests {
     fn refused_values() {
         assert_eq!(refused("calcLabValue", "-3"), Some(NEGATIVE_TEXT));
         assert_eq!(refused("calcLabValue", "-0"), Some(NEGATIVE_TEXT));
-        assert_eq!(refused("calcLabValue", "0"), None);
+        // A lab value of 0 is empty (Android review 2 finding F19).
+        assert_eq!(refused("calcLabValue", "0"), Some(LAB_NOT_POSITIVE_TEXT));
+        assert_eq!(refused("calcBaseDeficit", "0"), None);
         assert_eq!(refused("calcLabValue", ""), None);
         assert_eq!(refused("calcLabValue", "3"), None);
         // The weight and dose fields keep their own message, also for 0.

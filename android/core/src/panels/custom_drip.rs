@@ -30,7 +30,7 @@ const DOSE_UNITS: [(&str, &str); 10] = [
 ];
 
 /// `state.customDrugUnit || 'mg'`.
-fn drug_unit(state: &State) -> &str {
+pub(crate) fn drug_unit(state: &State) -> &str {
     if state.custom_drug_unit.is_empty() {
         "mg"
     } else {
@@ -39,7 +39,7 @@ fn drug_unit(state: &State) -> &str {
 }
 
 /// `state.customDoseUnit || 'mcg/kg/min'`.
-fn dose_unit(state: &State) -> &str {
+pub(crate) fn dose_unit(state: &State) -> &str {
     if state.custom_dose_unit.is_empty() {
         "mcg/kg/min"
     } else {
