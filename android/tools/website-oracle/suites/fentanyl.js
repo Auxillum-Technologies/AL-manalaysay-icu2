@@ -43,6 +43,33 @@ function appSyringe(page) {
 }
 appSyringe.reason = 'review finding F13: the smallest standard syringe that holds the volume';
 
+// App rule (Android 0.1 review finding F3): the calculator never uses an example value for a blank
+// input. The website uses 50 mcg/mL for a blank or "0" concentration. The app shows a card
+// that asks for the concentration in place of the result. The concentration field starts
+// at "50" and keeps what the user types, also across a mode change, so the app
+// concentration is the last value that the steps type.
+const CONC_CARD = ['Enter Concentration or Tap a Preset',
+  'Enter the fentanyl solution concentration in mcg/mL to calculate.'];
+
+function appConcentration(page, o, steps) {
+  let conc = '50';
+  for (const st of steps) {
+    if (st[0] === 'call' && st[1] === 'openCalculator') conc = '50';
+    if (st[0] === 'set' && st[1] === 'fentanylConc') conc = st[2];
+    if (st[0] === 'call' && st[1] === 'setBasicInput' && String(st[2]).startsWith('fentanylConc=')) {
+      conc = String(st[2]).slice('fentanylConc='.length);
+    }
+  }
+  if (parseFloat(conc) > 0) return null;
+  // The result part sits between the 8 presets of the second input and the notices.
+  const lines = page.lines;
+  const start = lines.indexOf('Presets:') + 9;
+  const end = lines.findIndex(l => l.startsWith('HIGH ALERT MEDICATION'));
+  if (start < 9 || end < start) throw new Error('unexpected Fentanyl page');
+  return { ...page, lines: [...lines.slice(0, start), ...CONC_CARD, ...lines.slice(end)] };
+}
+appConcentration.reason = 'Android 0.1 review finding F3: a blank or 0 concentration asks for the concentration';
+
 exports.scenarios = ({ rng }) => {
   const r = rng(20261211);
   const open = ['call', 'openCalculator', 'fentanyl'];
@@ -121,5 +148,5 @@ exports.scenarios = ({ rng }) => {
     if (r.chance(0.2)) steps.push(toggle);
     out.push({ name: `fentanyl mixed #${i}`, steps });
   }
-  return out.map(sc => ({ ...sc, appEdit: appSyringe }));
+  return out.map(sc => ({ ...sc, appEdits: [appConcentration, appSyringe] }));
 };

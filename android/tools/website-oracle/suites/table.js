@@ -17,6 +17,20 @@
 // basicUnitValue('basicAvailableUnit', 'available') that the liquid branch declares) and
 // gives the website code the strength in mg (1 mg = 1000 mcg, 1 g = 1000 mg). The subtitle
 // keeps the strength as the user typed it.
+//
+// appTable records the table that the app must show when it differs from the website table
+// by a deliberate rule (Android 0.1 review findings F2, F3, F4). It is made from the website
+// table and the website inputs with these rules, never from the Rust code:
+// - The electrolyte calculators and Custom Drip have no table: no data rows, no screen, no
+//   export.
+// - A table never uses an example value for a blank input. When an input that the table
+//   needs is blank or not above 0, the table is the message "Enter <inputs> in the
+//   calculator first." with no rows and no export. The website uses 70 kg for a blank
+//   weight and example values for the formula tables.
+// - Only a drip table of a drug with a weight field (needsPatientWeight) has a patient
+//   weight. Every other table (a drip without a weight field, a formula table, Fentanyl, a
+//   protocol) has no weight line in the subtitle, the information boxes, and the export.
+//   The weight-based dosing table lists the weights in a column.
 'use strict';
 
 const { toAppText, normalizeLine, htmlLines } = require('../text');
@@ -80,6 +94,65 @@ function tableData(data) {
   return out;
 }
 
+// The inputs that each formula table needs: field id and the name in the message.
+const NEEDED = {
+  fentanylCalc: [['fentanylConc', 'the fentanyl concentration']],
+  tabletCalc: [['basicAvailableDose', 'the available dose per tablet']],
+  liquidCalc: [['basicAvailableDose', 'the available dose'], ['basicAvailVol', 'the available volume']],
+  injectionCalc: [['basicAvailableDose', 'the available dose'], ['basicAvailVol', 'the available volume']],
+  ivFlowRateCalc: [['basicTotalVol', 'the total volume']],
+  dropRateCalc: [['basicTotalVol', 'the total volume'], ['basicDropFactor', 'the drop factor']],
+  weightDoseCalc: [['basicDosePerKg', 'the dose per kilogram']],
+};
+const NO_TABLE = new Set(['electrolyteDeficit', 'electrolyteDeficitNa', 'bicarbDeficit', 'customDrip']);
+
+function messageTable(drug, missing) {
+  const message = `Enter ${missing.join(' and ')} in the calculator first.`;
+  return {
+    data: { concLabel: '', weight: null, message, rows: [] },
+    opened: true,
+    sub: normalizeLine(`${drug.name} (${drug.generic})`),
+    modal: [normalizeLine(message)],
+    csv: null,
+  };
+}
+
+// The app table, or null when it is the website table.
+function appTable(site, o, drug) {
+  const { state } = o.app;
+  if (NO_TABLE.has(drug.formulaType)) {
+    return {
+      reason: 'Android 0.1 review finding F4: no table for the electrolyte calculators and Custom Drip',
+      data: { concLabel: '', weight: null, rows: [] }, opened: false, sub: '', modal: [], csv: null,
+    };
+  }
+  const reasonF3 = 'Android 0.1 review finding F3: a table needs its inputs, with no example values';
+  const reasonF2 = 'Android 0.1 review finding F2: a table needs the weight of a weight-based drug';
+  const needed = NEEDED[drug.formulaType];
+  if (needed) {
+    const missing = needed.filter(([id]) => !(parseFloat(o.has(id) ? o.value(id) : '') > 0)).map(([, name]) => name);
+    if (missing.length) return { reason: reasonF3, ...messageTable(drug, missing) };
+  }
+  const isDrip = !needed && drug.formulaType !== 'protocol';
+  const needsWeight = isDrip && o.call('needsPatientWeight', drug);
+  if (needsWeight && !site.data.message && !(parseFloat(state.weight) > 0)) {
+    return { reason: reasonF2, ...messageTable(drug, ['the patient weight']) };
+  }
+  if (needsWeight || site.data.message) return null;
+  // No weight field: no weight line.
+  const modal = [...site.modal];
+  const w = modal.indexOf('Patient Weight');
+  if (w >= 0) modal.splice(w, 2);
+  return {
+    reason: 'Android 0.1 review finding F2: no weight line for a table without a patient weight',
+    data: { ...site.data, weight: null },
+    opened: site.opened,
+    sub: site.sub.replace(/ \| Weight: .*$/, ''),
+    modal,
+    csv: site.csv && site.csv.filter(r => !(r[0] || '').startsWith('Patient Weight:')),
+  };
+}
+
 function record(o) {
   const s = o.sandbox;
   const doc = s.document;
@@ -135,6 +208,8 @@ function record(o) {
     if (lines.pop() !== '') throw new Error('the CSV does not end with a line break');
     out.csv = lines.map(l => csvCells(l).map(toAppText));
   }
+  const app = appTable(out, o, drug);
+  if (app) out.appTable = app;
   return out;
 }
 

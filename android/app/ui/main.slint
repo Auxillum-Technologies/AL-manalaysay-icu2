@@ -446,7 +446,7 @@ export component MainWindow inherits Window {
                         Text { text: "ICU Drip"; color: Theme.navy; font-size: 22px; font-weight: 800; accessible-role: text; accessible-label: self.text; }
                         Text { text: root.version-text; color: Theme.muted; accessible-role: text; accessible-label: self.text; }
                         Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
-                            text: "A bedside calculator for ICU drug infusions, electrolyte replacement, and basic dose formulas. It gives the same results as the website www.icudrip.com."; }
+                            text: "A bedside calculator for ICU drug infusions, electrolyte replacement, and basic dose formulas. It uses the same formulas as the website www.icudrip.com. Some results differ from the website on purpose: the app shows no result until you enter each value that a result needs, it refuses negative values, and it never fills a blank field with an example value."; }
                         Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
                             text: "The app works fully offline. It has no internet permission, and it sends no data."; }
                         Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;

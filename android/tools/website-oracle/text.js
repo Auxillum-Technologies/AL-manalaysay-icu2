@@ -3,9 +3,12 @@
 
 // The app shows volumes in mL, never cc, and uses a plain "-" for the website's
 // en dash and em dash. A unit that says the same unit twice in mL ("cc/hr (mL/hr)")
-// shows once. This is the only change the app makes to website text.
+// shows once. The app names a drug by its generic name only: "Naloxone (Narcan)" shows
+// as "Naloxone" (Android 0.1 review finding F7). These are the only changes the app makes to
+// website text.
 function toAppText(s) {
   return String(s)
+    .replace(/Naloxone \(Narcan\)/g, 'Naloxone')
     .replace(/mL \(cc\)/g, 'mL')
     .replace(/(\d)\s*cc\b/g, '$1 mL')
     .replace(/\bcc\b/g, 'mL')

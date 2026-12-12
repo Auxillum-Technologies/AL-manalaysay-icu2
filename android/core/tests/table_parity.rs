@@ -5,6 +5,11 @@
 //!
 //! A scenario fails when the app panel does not have a field that the website panel has
 //! (a step types into it, or the table reads it).
+//!
+//! A scenario with an "appTable" record is a deliberate difference (Android 0.1 review
+//! findings F2, F3, F4). The oracle made that record from the website table with an
+//! independent rule. The app must show the "appTable" table, and that table must differ
+//! from the website table.
 
 use std::fs;
 use std::path::Path;
@@ -150,10 +155,25 @@ fn check_data(expected: &Value, t: &DosingTable) -> Result<(), String> {
     Ok(())
 }
 
+/// The parts of a table record that the app shows.
+const SHOWN: [&str; 5] = ["data", "opened", "sub", "modal", "csv"];
+
 fn check_scenario(sc: &Value) -> Outcome {
     let s = match replay(sc["steps"].as_array().unwrap()) {
         Ok(s) => s,
         Err(o) => return o,
+    };
+    let expect = match sc.get("appTable") {
+        Some(app) => {
+            if SHOWN.iter().all(|k| app.get(*k) == sc.get(*k)) {
+                return Outcome::Fail(format!(
+                    "the recorded difference ({}) is not visible in the table",
+                    app["reason"]
+                ));
+            }
+            app
+        }
+        None => sc,
     };
     // The app must have each field that the website table reads.
     for id in sc["fields"].as_object().unwrap().keys() {
@@ -165,31 +185,36 @@ fn check_scenario(sc: &Value) -> Outcome {
         }
     }
     let result = (|| -> Result<(), String> {
-        check_data(&sc["data"], &table_data(&s))?;
+        check_data(&expect["data"], &table_data(&s))?;
         let table = dosing_table(&s);
         same(
             "modal opens",
-            sc["opened"].as_bool().unwrap(),
+            expect["opened"].as_bool().unwrap(),
             table.is_some(),
         )?;
         let sub = table
             .as_ref()
             .map(|t| normalize_line(&t.subtitle()))
             .unwrap_or_default();
-        same("subtitle", sc["sub"].as_str().unwrap(), sub.as_str())?;
+        same("subtitle", expect["sub"].as_str().unwrap(), sub.as_str())?;
         let lines = table.as_ref().map(DosingTable::lines).unwrap_or_default();
-        first_difference("modal text", &strings(&sc["modal"]), &lines)?;
-        let expected_csv: Vec<Vec<String>> = match sc["csv"].as_array() {
+        first_difference("modal text", &strings(&expect["modal"]), &lines)?;
+        let expected_csv: Vec<Vec<String>> = match expect["csv"].as_array() {
             Some(rows) => rows.iter().map(strings).collect(),
             None => Vec::new(),
         };
         let actual_csv = export_rows(&table_data(&s));
         same("export row count", expected_csv.len(), actual_csv.len())?;
+        // The lines above the empty row: title, medication, concentration, and weight.
+        let info_rows = expected_csv
+            .iter()
+            .position(Vec::is_empty)
+            .unwrap_or(expected_csv.len());
         for (i, (e, a)) in expected_csv.iter().zip(&actual_csv).enumerate() {
-            // The website writes the four lines above the table without quotes, so a comma
-            // in the text (for example "10,000 IU") splits the line into two CSV cells. The
-            // app keeps each of these lines in one cell: compare the line text.
-            if i < 4 {
+            // The website writes the lines above the table without quotes, so a comma in the
+            // text (for example "10,000 IU") splits the line into two CSV cells. The app
+            // keeps each of these lines in one cell: compare the line text.
+            if i < info_rows {
                 same(&format!("export line {}", i), vec![e.join(",")], a.clone())?;
             } else {
                 same(&format!("export row {}", i), e, a)?;

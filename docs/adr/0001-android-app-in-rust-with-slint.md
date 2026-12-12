@@ -62,6 +62,14 @@ The section "Differences from the website" in `android/README.md` has the same l
 - The Vasopressin custom mix field says "units", not "mg".
 - When the user clears the custom mix amount, the dose warning and the range marker go away.
 - The heparin units/kg/hr dosing table has 30 rows or fewer.
+- A negative value in any other number field shows a message and no result (Android 0.1 review finding F1).
+- A number that is too large for the calculator, for example "1e400", is an empty field (review finding F10).
+- The calculator never fills a blank field with an example value (review findings F2 and F3).
+  A dosing table or a result that needs a blank value asks for it: the patient weight, the formula inputs, the Fentanyl concentration, and the potassium IVF volume.
+  A dosing table without a patient weight has no weight line.
+- The electrolyte calculators and Custom Drip have no dosing table (review finding F4).
+- A change of the heparin mode clears the dose (review finding F6).
+- The app uses generic drug names, never brand names, also in the export file name and the Fentanyl notice (review finding F7).
 
 ## Consequences
 

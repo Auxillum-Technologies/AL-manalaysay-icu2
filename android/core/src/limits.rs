@@ -11,10 +11,16 @@
 //! for example "0.", ".0" or "00") shows no message, because the user may still be typing
 //! a value below 1. The website computes a normal-looking rate from a negative weight and
 //! a negative dose.
+//!
+//! Any other number field below 0 (Android 0.1 review finding F1): the calculator reads a negative
+//! value in any other number field as empty too, and shows a message after the field. "-0"
+//! counts as negative, as for the dose. 0 itself is not negative, so the partial-zero rule
+//! above does not change. The website computes negative results from negative values, for
+//! example -125 mL/hr from a total volume of -1000 mL.
 
 use crate::js;
 use crate::session::Session;
-use crate::view::{Block, Tone};
+use crate::view::{Block, FieldKind, Tone};
 
 /// The highest patient weight in kg that shows no warning.
 pub const WEIGHT_WARNING_KG: f64 = 300.0;
@@ -48,12 +54,26 @@ const POSITIVE_FIELDS: [(&str, &str); 7] = [
     ("basicTotalGivenDose", DOSE_NOT_POSITIVE_TEXT),
 ];
 
+/// The message for a negative value in any other number field.
+pub const NEGATIVE_TEXT: &str = "Value must not be negative. Check this field.";
+
 /// The message for the stored value of field `id` when it is a weight or a dose of 0 or
 /// less, or None.
 pub fn not_positive(id: &str, value: &str) -> Option<&'static str> {
     let (_, text) = POSITIVE_FIELDS.iter().find(|(f, _)| *f == id)?;
     let v = js::parse_float(value);
     (v <= 0.0).then_some(*text)
+}
+
+/// The message for the stored value of the number field `id` when the calculator reads it
+/// as empty: a weight or a dose of 0 or less, or a negative value ("-0" included) in any
+/// other number field. None for a value that the calculator uses.
+pub fn refused(id: &str, value: &str) -> Option<&'static str> {
+    if let Some(text) = not_positive(id, value) {
+        return Some(text);
+    }
+    let v = js::parse_float(value);
+    (v < 0.0 || (v == 0.0 && v.is_sign_negative())).then_some(NEGATIVE_TEXT)
 }
 
 /// `true` for a partial zero: text of only "0" and at most one ".", with at least one
@@ -65,20 +85,21 @@ fn is_partial_zero(value: &str) -> bool {
         && value.bytes().filter(|&c| c == b'.').count() <= 1
 }
 
-/// `true` for a line that only the app shows: the weight warning and the messages for a
-/// weight or a dose of 0 or less.
+/// `true` for a line that only the app shows: the weight warning, the messages for a
+/// weight or a dose of 0 or less, and the message for a negative value.
 pub fn is_app_only_line(line: &str) -> bool {
     [
         WEIGHT_WARNING_TEXT,
         WEIGHT_NOT_POSITIVE_TEXT,
         DOSE_NOT_POSITIVE_TEXT,
+        NEGATIVE_TEXT,
     ]
     .contains(&line)
 }
 
 /// Puts the app-only messages after the fields of `session`: the weight warning after each
-/// patient weight field (a field in kg), and the message for a weight or a dose of 0 or
-/// less. `blocks` is the page of [`Session::accepted`], so each field shows the text of
+/// patient weight field (a field in kg), and the message for a value that [`refused`]
+/// names. `blocks` is the page of [`Session::accepted`], so each field shows the text of
 /// `session` again.
 pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
     let mut out = Vec::with_capacity(blocks.len() + 1);
@@ -88,7 +109,11 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
             if let Some(value) = session.field(&f.id) {
                 f.value = value.to_string();
             }
-            message = match not_positive(&f.id, &f.value) {
+            let refusal = match f.kind {
+                FieldKind::Number => refused(&f.id, &f.value),
+                FieldKind::DateTime | FieldKind::Select => None,
+            };
+            message = match refusal {
                 Some(_) if is_partial_zero(&f.value) => None,
                 Some(text) => Some((Tone::Danger, text)),
                 None if f.suffix.as_deref() == Some("kg") => {
@@ -318,11 +343,27 @@ mod tests {
 
     #[test]
     fn the_dosing_table_reads_a_negative_weight_as_empty() {
-        // The website table uses 70 kg for an empty weight and for 0.
+        // The website table uses 70 kg for an empty weight and for 0. The app table asks
+        // for the weight instead (Android 0.1 review finding F2).
         let mut s = Session::new();
         assert!(s.open("dopamine"));
         assert!(s.set_field("calcWeight", "-50"));
-        assert_eq!(crate::table::table_data(&s).weight, Some(70.0));
+        let t = crate::table::table_data(&s);
+        assert_eq!(t.weight, None);
+        assert!(t.rows.is_empty());
+        assert!(t.message.is_some());
+    }
+
+    #[test]
+    fn refused_values() {
+        assert_eq!(refused("calcLabValue", "-3"), Some(NEGATIVE_TEXT));
+        assert_eq!(refused("calcLabValue", "-0"), Some(NEGATIVE_TEXT));
+        assert_eq!(refused("calcLabValue", "0"), None);
+        assert_eq!(refused("calcLabValue", ""), None);
+        assert_eq!(refused("calcLabValue", "3"), None);
+        // The weight and dose fields keep their own message, also for 0.
+        assert_eq!(refused("calcWeight", "-1"), Some(WEIGHT_NOT_POSITIVE_TEXT));
+        assert_eq!(refused("calcDose", "0"), Some(DOSE_NOT_POSITIVE_TEXT));
     }
 
     #[test]
