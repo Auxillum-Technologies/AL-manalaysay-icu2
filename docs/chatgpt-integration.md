@@ -31,7 +31,7 @@ The expected arithmetic result is 5.25 mL/hr.
 
 A custom connection does not create a public directory listing or improve search ranking by itself.
 Public distribution requires OpenAI review, developer verification, a support contact, and an accurate privacy policy.
-The existing website privacy policy describes an offline application and needs a separate online integration disclosure before public submission.
+The website privacy policy (privacy-policy.html, section 1.4) describes what this connector receives and sends.
 Hosting services receive network metadata even though this handler does not deliberately store tool inputs.
 Confirm hosting retention and support arrangements before publishing those disclosures.
 The author's public identity and employment details must remain private.

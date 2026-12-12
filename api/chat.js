@@ -36,11 +36,15 @@ const MAX_TOKENS = 1200;
 const MAX_TURNS = 12;
 const MAX_USER_CHARS = 2000;
 const MAX_ASSISTANT_CHARS = 8000;
+// Upper limit for the whole conversation that goes to the model (all user and assistant turns).
+const MAX_CONVERSATION_CHARS = 16000;
 const MAX_BODY_BYTES = 100000;
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_SWEEP_INTERVAL_MS = 60 * 1000;
 
 const rateHits = new Map();
+let lastRateSweep = 0;
 let cachedSystemPrompt = null;
 
 function loadKnowledgeBase() {
@@ -78,14 +82,37 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+// On Vercel, x-real-ip holds the client address. Vercel documents it as identical to
+// x-forwarded-for, which Vercel overwrites "to prevent IP spoofing":
+// https://vercel.com/docs/headers/request-headers#x-real-ip
+// https://vercel.com/docs/headers/request-headers#x-forwarded-for
+// The ipAddress() helper in @vercel/functions reads the same header.
+// A request is on Vercel when it carries x-vercel-id, which Vercel sends to each deployment
+// ("The following headers are sent to each Vercel deployment",
+// https://vercel.com/docs/headers/request-headers#x-vercel-id), or when the VERCEL
+// system environment variable is set. Neither depends only on a project setting.
+// The first x-forwarded-for value is not used: a client can send its own value.
+// Outside Vercel (server.js listens on 127.0.0.1 only), the socket address is the client address.
 function clientIp(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded) return forwarded.split(',')[0].trim();
+  const onVercel = Boolean(process.env.VERCEL) || typeof req.headers['x-vercel-id'] === 'string';
+  const realIp = req.headers['x-real-ip'];
+  if (onVercel && typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+// Removes addresses with no hit inside the rate window, at most once a minute,
+// so the map holds only addresses seen in the last window.
+function sweepRateHits(now) {
+  if (now - lastRateSweep < RATE_SWEEP_INTERVAL_MS && now >= lastRateSweep) return;
+  lastRateSweep = now;
+  for (const [ip, hits] of rateHits) {
+    if (!hits.length || now - hits[hits.length - 1] >= RATE_WINDOW_MS) rateHits.delete(ip);
+  }
 }
 
 // Best effort only: serverless instances do not share memory.
 function isRateLimited(ip, now = Date.now()) {
+  sweepRateHits(now);
   const recent = (rateHits.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
   if (recent.length >= RATE_LIMIT) {
     rateHits.set(ip, recent);
@@ -118,11 +145,15 @@ function sanitizeMessages(input) {
     if (!content) continue;
     const last = clean[clean.length - 1];
     if (last && last.role === m.role) {
-      last.content += '\n\n' + content;
+      // A merged turn keeps the same character limit as a single message and keeps the newest text.
+      last.content = (last.content + '\n\n' + content).slice(-limit);
     } else {
       clean.push({ role: m.role, content });
     }
   }
+  // Drop the oldest turns until the whole conversation fits the limit.
+  let total = clean.reduce((sum, m) => sum + m.content.length, 0);
+  while (clean.length > 1 && total > MAX_CONVERSATION_CHARS) total -= clean.shift().content.length;
   while (clean.length && clean[0].role !== 'user') clean.shift();
   if (!clean.length || clean[clean.length - 1].role !== 'user') return null;
   return clean;
@@ -148,7 +179,7 @@ async function pipeModelStream(body, onText) {
       if (data === '[DONE]') return stopReason;
       let event;
       try { event = JSON.parse(data); } catch { continue; }
-      if (event.error) throw new Error(event.error.message || 'Upstream stream error');
+      if (event.error) throw new Error(String(event.error.message || 'Upstream stream error').slice(0, 500));
       if (!servedModel && event.model) {
         servedModel = event.model;
         console.log('[chat] served by', servedModel);
@@ -213,7 +244,7 @@ async function screenWithJev(messages) {
       emergency: typeof emergency.noul === 'number' && emergency.noul >= JEV_EMERGENCY_MIN_PROBABILITY
     };
   } catch (err) {
-    console.error('[chat] jev failed:', err.message);
+    console.error('[chat] jev failed:', String(err.message).slice(0, 300));
     return null;
   } finally {
     clearTimeout(timer);
@@ -283,7 +314,7 @@ async function handler(req, res) {
       })
     });
   } catch (err) {
-    console.error('[chat] upstream request failed:', err.message);
+    console.error('[chat] upstream request failed:', String(err.message).slice(0, 500));
     return sendJson(res, 502, { error: 'AI service unreachable' });
   }
 
@@ -303,7 +334,7 @@ async function handler(req, res) {
     if (stopReason === 'length') res.write('\n\n_(Answer cut short. Ask a narrower question for the rest.)_');
   } catch (err) {
     if (!controller.signal.aborted) {
-      console.error('[chat] stream failed:', err.message);
+      console.error('[chat] stream failed:', String(err.message).slice(0, 500));
       res.write('\n\n_(Connection to the AI service was interrupted.)_');
     }
   }
@@ -311,4 +342,7 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-module.exports._internal = { sanitizeMessages, pipeModelStream, screenWithJev, buildSystemPrompt, isRateLimited };
+module.exports._internal = {
+  sanitizeMessages, pipeModelStream, screenWithJev, buildSystemPrompt, isRateLimited, clientIp, rateHits,
+  limits: { MAX_USER_CHARS, MAX_CONVERSATION_CHARS, RATE_LIMIT, RATE_WINDOW_MS }
+};

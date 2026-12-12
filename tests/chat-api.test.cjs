@@ -29,8 +29,21 @@ function fakeRes() {
   return res;
 }
 
-function fakeReq(method, body, ip = '10.0.0.1') {
-  return { method, body, headers: { 'x-forwarded-for': ip }, socket: {} };
+// Outside Vercel (server.js) the client address is the socket address.
+function fakeReq(method, body, ip = '10.0.0.1', extraHeaders = {}) {
+  return { method, body, headers: { ...extraHeaders }, socket: { remoteAddress: ip } };
+}
+
+// Runs fn as on Vercel, which sets the VERCEL system environment variable.
+async function onVercel(fn) {
+  const before = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  try {
+    return await fn();
+  } finally {
+    if (before === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = before;
+  }
 }
 
 function sseBody(events) {
@@ -278,4 +291,163 @@ test('No TypeSafe key means no Jev call', async () => {
     global.fetch = realFetch;
     delete process.env.OPENROUTER_API_KEY;
   }
+});
+
+// ── Cost protection: client address, rate map cleanup, length caps ──
+const { clientIp, isRateLimited, rateHits } = handler._internal;
+
+// The chat input box limits a question to this many characters (index.html maxlength).
+const INPUT_MAXLENGTH = Number(
+  fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').match(/id="chatbotInput"[^>]*maxlength="(\d+)"/)[1]
+);
+// Upper limit for the conversation text sent to the model, as the privacy policy (section 1.3) publishes it.
+const CONVERSATION_LIMIT = Number(
+  fs.readFileSync(path.join(__dirname, '..', 'privacy-policy.html'), 'utf8')
+    .match(/at most ([\d,]+) characters for the whole chat/)[1].replace(/,/g, '')
+);
+
+let nextTestAddress = 1;
+async function postWithModelDouble(messages, req) {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const realFetch = global.fetch;
+  const sent = [];
+  global.fetch = async (url, init) => {
+    sent.push(JSON.parse(init.body));
+    return new Response(sseBody([{ choices: [{ delta: { content: 'ok' } }] }, '[DONE]']), { status: 200 });
+  };
+  try {
+    const res = fakeRes();
+    await handler(req || fakeReq('POST', { messages }, `10.2.0.${nextTestAddress++}`), res);
+    return { res, sent };
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+}
+
+test('on Vercel the client address comes from x-real-ip, not a client-supplied x-forwarded-for', async () => {
+  const req = { headers: { 'x-real-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1, 203.0.113.7' }, socket: { remoteAddress: '10.9.9.9' } };
+  assert.equal(await onVercel(() => clientIp(req)), '203.0.113.7');
+});
+
+test('outside Vercel a client-supplied x-real-ip is ignored and the socket address is used', () => {
+  const req = { headers: { 'x-real-ip': '203.0.113.7' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(process.env.VERCEL, undefined);
+  assert.equal(clientIp(req), '127.0.0.1');
+});
+
+test('without x-real-ip the socket address is used, never x-forwarded-for', async () => {
+  const req = { headers: { 'x-forwarded-for': '198.51.100.1' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(clientIp(req), '127.0.0.1');
+  assert.equal(await onVercel(() => clientIp(req)), '127.0.0.1');
+});
+
+test('on Vercel a new x-forwarded-for value on each request does not reset the rate limit', async () => {
+  const statuses = await onVercel(async () => {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, `10.3.1.${i}`,
+        { 'x-real-ip': '10.3.0.1', 'x-forwarded-for': `198.51.100.${i}` });
+      const { res } = await postWithModelDouble(null, req);
+      out.push(res.statusCode);
+    }
+    return out;
+  });
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+});
+
+test('without the VERCEL variable, a request with x-vercel-id gets its own rate limit per x-real-ip address', async () => {
+  assert.equal(process.env.VERCEL, undefined);
+  const ask = async ip => {
+    const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.4.0.1',
+      { 'x-vercel-id': 'sin1::iad1::abc12-1700000000000-0123456789ab', 'x-real-ip': ip });
+    return (await postWithModelDouble(null, req)).res.statusCode;
+  };
+  const first = [];
+  for (let i = 0; i < 6; i++) first.push(await ask('203.0.113.10'));
+  const second = [];
+  for (let i = 0; i < 5; i++) second.push(await ask('203.0.113.11'));
+  assert.deepEqual(first, [200, 200, 200, 200, 200, 429]);
+  assert.deepEqual(second, [200, 200, 200, 200, 200]);
+});
+
+test('a long mid-stream error from OpenRouter is logged with at most 500 characters', async () => {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const realFetch = global.fetch;
+  const realError = console.error;
+  const logged = [];
+  global.fetch = async () => new Response(sseBody([{ error: { message: 'Q'.repeat(5000) } }]), { status: 200 });
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    const res = fakeRes();
+    await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.4.1.1'), res);
+  } finally {
+    global.fetch = realFetch;
+    console.error = realError;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+  const streamLog = logged.find(line => line.includes('stream failed'));
+  assert.ok(streamLog, 'the stream error was not logged');
+  const providerText = (streamLog.match(/Q+/) || [''])[0];
+  assert.ok(providerText.length > 0 && providerText.length <= 500, `logged ${providerText.length} characters`);
+});
+
+test('outside Vercel a new x-real-ip value on each request does not reset the rate limit', async () => {
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
+    const req = fakeReq('POST', { messages: [{ role: 'user', content: 'Furosemide dose?' }] }, '10.3.2.1',
+      { 'x-real-ip': `198.51.100.${i}` });
+    const { res } = await postWithModelDouble(null, req);
+    statuses.push(res.statusCode);
+  }
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+});
+
+test('the rate map removes addresses whose hits are older than the 10-minute window', () => {
+  const tenMinutes = 10 * 60 * 1000;
+  const start = Date.now() + 24 * 60 * 60 * 1000;
+  for (let i = 0; i < 50; i++) isRateLimited(`192.0.2.${i}`, start);
+  isRateLimited('192.0.2.200', start + tenMinutes - 1000);
+  for (let i = 0; i < 50; i++) assert.ok(rateHits.has(`192.0.2.${i}`));
+
+  isRateLimited('192.0.2.201', start + tenMinutes + 60 * 1000);
+  for (let i = 0; i < 50; i++) assert.equal(rateHits.has(`192.0.2.${i}`), false, `192.0.2.${i} was not removed`);
+  assert.ok(rateHits.has('192.0.2.200'), 'an address inside the window must stay');
+  assert.ok(rateHits.has('192.0.2.201'));
+});
+
+test('many user messages in a row cannot make a question longer than the input limit', async () => {
+  const messages = Array.from({ length: 20 }, () => ({ role: 'user', content: 'q'.repeat(INPUT_MAXLENGTH) }));
+  const { sent } = await postWithModelDouble(messages);
+  const toModel = sent[0].messages.filter(m => m.role !== 'system');
+  assert.equal(toModel.length, 1);
+  assert.ok(toModel[0].content.length <= INPUT_MAXLENGTH, `question sent was ${toModel[0].content.length} characters`);
+});
+
+test('a merged user turn at the input limit still sends the newest question to the model', async () => {
+  const newest = 'NEWEST QUESTION: how should we titrate when MAP stays low after two hours?';
+  const messages = [
+    { role: 'user', content: 'x'.repeat(INPUT_MAXLENGTH) },
+    { role: 'user', content: newest }
+  ];
+  const { sent } = await postWithModelDouble(messages);
+  const toModel = sent[0].messages.filter(m => m.role !== 'system');
+  assert.equal(toModel.length, 1);
+  assert.ok(toModel[0].content.length <= INPUT_MAXLENGTH, `question sent was ${toModel[0].content.length} characters`);
+  assert.ok(toModel[0].content.endsWith(newest), 'the newest question must reach the model');
+});
+
+test('the conversation sent to the model is capped and keeps the latest question', async () => {
+  const messages = [];
+  for (let i = 0; i < 12; i++) {
+    messages.push({ role: 'user', content: `question ${i} ` + 'u'.repeat(INPUT_MAXLENGTH) });
+    messages.push({ role: 'assistant', content: `answer ${i} ` + 'a'.repeat(8000) });
+  }
+  messages.push({ role: 'user', content: 'Latest: norepinephrine 4 mg in 250 mL at 0.05 mcg/kg/min, 70 kg?' });
+  const { sent } = await postWithModelDouble(messages);
+  const toModel = sent[0].messages.filter(m => m.role !== 'system');
+  const total = toModel.reduce((n, m) => n + m.content.length, 0);
+  assert.ok(total <= CONVERSATION_LIMIT, `conversation sent was ${total} characters`);
+  assert.equal(toModel[0].role, 'user');
+  assert.equal(toModel[toModel.length - 1].content, messages[messages.length - 1].content);
 });

@@ -35,7 +35,8 @@
   <meta name="twitter:image" content="https://icudrip.com/app_icon.png">
 
   <!-- ════════ Assets ════════ -->
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="fonts/inter/inter.css?v=1">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>💧</text></svg>">
 
   <!-- ════════ Comprehensive Schema.org JSON-LD (AI & Search Engine Friendly) ════════ -->
@@ -570,7 +571,11 @@
         </svg>
       </button>
     </div>
-    <div class="chatbot-disclaimer">AI can make mistakes. Verify every dose with the order, protocol, and pharmacist.</div>
+    <div class="chatbot-disclaimer" id="chatbotPrivacyNotice" role="note">
+      <strong>Do not enter patient names, record numbers, or other identifiers.</strong>
+      Your questions go to an AI service. AI can make mistakes: verify every dose with the order, protocol, and pharmacist.
+      <a href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a>
+    </div>
   </div>
 
   <script src="iv-end-time.js?v=2"></script>
