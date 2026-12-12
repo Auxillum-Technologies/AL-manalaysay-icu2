@@ -1,0 +1,503 @@
+// ICU Drip app window. Screen content comes from icudrip-core through the app crate (src/ui.rs).
+
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { AppButton, AppInput } from "controls.slint";
+import { BlockView, UiBlock, UiChoice, UiChoiceRow, UiPair, UiStep, UiCells } from "blocks.slint";
+
+export { UiBlock, UiChoice, UiChoiceRow, UiPair, UiStep, UiCells }
+
+export struct UiEntry { key: string, title: string, subtitle: string, detail: string, group: string }
+export struct UiDateTime { year: int, month: int, day: int, hour: int, minute: int, text: string }
+
+component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> detail;
+    callback back();
+    background: Theme.navy;
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 4px;
+        padding-right: 20px;
+        HorizontalLayout {
+            spacing: 4px;
+            Rectangle {
+                width: Theme.touch;
+                height: Theme.touch;
+                border-radius: Theme.touch / 2;
+                background: back-touch.pressed ? Theme.navy-deep : transparent;
+                accessible-role: button;
+                accessible-label: "Back";
+                accessible-action-default => { root.back(); }
+                back-touch := TouchArea { clicked => { root.back(); } }
+                Text { text: "‹"; color: #FFFFFF; font-size: 34px; accessible-role: none; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text { text: root.title; color: #FFFFFF; font-size: 20px; font-weight: 700; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                if root.subtitle != "": Text { text: root.subtitle; color: #BFDBFE; font-size: Theme.font-small; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                if root.detail != "": Text { text: root.detail; color: #DBEAFE; font-size: 13px; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+            }
+        }
+    }
+}
+
+// A scrolling list of blocks. It keeps the focused field above the keyboard.
+component BlockList inherits ScrollView {
+    in property <[UiBlock]> blocks;
+    in property <length> extra-bottom;
+    callback act(string, string);
+    callback field-edited(string, string);
+    callback open-datetime(string);
+    property <length> focus-y: -1px;
+    property <length> focus-h: 0;
+
+    public function reveal-focus() {
+        if focus-y < 0 { return; }
+        // Field position inside the content, then the scroll offset that shows it.
+        if focus-y + focus-h + 16px > self.visible-height - self.content-y {
+            self.content-y = max(self.visible-height - self.content-height, self.visible-height - focus-y - focus-h - 16px);
+        } else if focus-y < -self.content-y {
+            self.content-y = min(0, -focus-y + 16px);
+        }
+    }
+    public function to-top() { self.content-y = 0; focus-y = -1px; }
+    changed visible-height => { reveal-focus(); }
+
+    content := VerticalLayout {
+        alignment: start;
+        padding: 16px;
+        padding-bottom: 16px + root.extra-bottom;
+        spacing: 12px;
+        for b in root.blocks: BlockView {
+            block: b;
+            act(a, g) => { root.act(a, g); }
+            field-edited(i, t) => { root.field-edited(i, t); }
+            open-datetime(i) => { root.open-datetime(i); }
+            field-focused(abs-y, h) => {
+                root.focus-y = abs-y - content.absolute-position.y;
+                root.focus-h = h;
+                root.reveal-focus();
+            }
+        }
+    }
+}
+
+component Stepper inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    callback step(int);
+    spacing: 8px;
+    alignment: stretch;
+    Text { text: root.label; width: 72px; color: Theme.text-2; font-size: Theme.font-small; vertical-alignment: center; accessible-role: none; }
+    AppButton { width: Theme.touch; primary: false; text: "-"; a11y-label: "Decrease " + root.label; clicked => { root.step(-1); } }
+    Text {
+        horizontal-stretch: 1;
+        text: root.value;
+        color: Theme.text;
+        font-size: 20px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: text;
+        accessible-label: root.label + " " + root.value;
+    }
+    AppButton { width: Theme.touch; primary: false; text: "+"; a11y-label: "Increase " + root.label; clicked => { root.step(1); } }
+}
+
+export component MainWindow inherits Window {
+    title: "ICU Drip";
+    background: Theme.page;
+    default-font-size: Theme.font-body;
+
+    // Navigation: home, disclaimer, calc, table, quickref, math, about.
+    in-out property <string> screen: "home";
+
+    // Home
+    in property <[UiChoice]> categories;
+    in property <[UiEntry]> entries;
+    in property <string> search-text;
+    in property <string> empty-text;
+    callback search-edited(string);
+    callback open-entry(string);
+    callback open-tool(string);
+
+    // Calculator, dosing table, quick reference
+    in property <string> calc-title;
+    in property <string> calc-subtitle;
+    in property <string> calc-detail;
+    in property <[UiBlock]> calc-blocks;
+    in property <string> result-label;
+    in property <string> result-value;
+    in property <string> result-unit;
+    in property <string> table-title;
+    in property <string> table-subtitle;
+    in property <[UiBlock]> table-blocks;
+    in property <string> table-status;
+    in property <[UiBlock]> quickref-blocks;
+    callback act(string, string);
+    callback field-edited(string, string);
+    callback export-table();
+    callback accept-disclaimer();
+
+    // Math calculator
+    in property <string> math-display;
+    in property <string> math-history;
+    callback math-key(string);
+
+    // Start date and time editor
+    in property <bool> datetime-open;
+    in property <UiDateTime> datetime;
+    callback datetime-step(string, int);
+    callback datetime-now();
+    callback datetime-done(bool);
+    callback datetime-clear();
+
+    // Back key: the app returns true when it handled it.
+    callback go-back() -> bool;
+
+    // About
+    in property <string> version-text;
+
+    // Android 8 keeps the keyboard height after the keyboard closes and only moves its top to
+    // the bottom edge, so the keyboard is open only when its top is above the bottom edge.
+    // In landscape, Android 8 reports the navigation bar at the side as a keyboard area of
+    // full height: a keyboard spans the window width, so a narrow area is not a keyboard.
+    property <bool> keyboard-open: self.virtual-keyboard-size.height > 0
+        && self.virtual-keyboard-size.width > self.width / 2
+        && self.virtual-keyboard-position.y < self.height - self.safe-area-insets.bottom - 1px;
+    // Bottom of the area that the user can see: above the keyboard, or above the system bar.
+    property <length> visible-bottom: keyboard-open ? self.virtual-keyboard-position.y : self.height - self.safe-area-insets.bottom;
+
+    // The status bar area: Android 15 draws the app behind the status bar (edge to edge).
+    // Every screen starts with a navy bar, so the status bar area is navy too.
+    Rectangle {
+        y: 0;
+        height: root.safe-area-insets.top;
+        background: Theme.navy;
+    }
+
+    back-handler := FocusScope {
+        // Findings F1 and F11: the Back key returns to the previous screen. capture-key-pressed
+        // sees the key even when a text field has focus.
+        capture-key-pressed(event) => {
+            if event.text == Key.Back {
+                if root.go-back() { return accept; }
+            }
+            reject
+        }
+
+        Rectangle {
+            y: root.safe-area-insets.top;
+            height: root.visible-bottom - root.safe-area-insets.top;
+            x: root.safe-area-insets.left;
+            width: root.width - root.safe-area-insets.left - root.safe-area-insets.right;
+
+            // ── Home: the drug list ──
+            if root.screen == "home": VerticalLayout {
+                Rectangle {
+                    background: Theme.navy;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        Text { text: "ICU Drip"; color: #FFFFFF; font-size: 24px; font-weight: 800; accessible-role: text; accessible-label: "ICU Drip"; }
+                        Text { text: "Bedside drip and dose calculator"; color: #BFDBFE; font-size: Theme.font-small; accessible-role: text; accessible-label: self.text; }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        // Keep the blocks at the top when they are shorter than the view.
+                        alignment: start;
+                        padding: 16px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AppButton { primary: false; text: "Quick Reference"; clicked => { root.open-tool("quickref"); } }
+                            AppButton { primary: false; text: "Calculator"; a11y-label: "Math calculator"; clicked => { root.open-tool("math"); } }
+                            AppButton { primary: false; text: "About"; clicked => { root.open-tool("about"); } }
+                        }
+                        AppInput {
+                            value: root.search-text;
+                            placeholder: "Search drugs";
+                            a11y-label: "Search drugs";
+                            input-type: InputType.text;
+                            edited(t) => { root.search-edited(t); }
+                        }
+                        Flickable {
+                            height: chips.preferred-height;
+                            content-width: chips.preferred-width;
+                            content-height: chips.preferred-height;
+                            chips := HorizontalLayout {
+                                spacing: 8px;
+                                for c in root.categories: Rectangle {
+                                    min-height: 40px;
+                                    border-radius: 20px;
+                                    background: c.active ? Theme.primary : Theme.surface;
+                                    border-width: c.active ? 0 : 1px;
+                                    border-color: Theme.line-strong;
+                                    accessible-role: button;
+                                    accessible-label: c.lines[0];
+                                    accessible-checkable: true;
+                                    accessible-checked: c.active;
+                                    accessible-action-default => { root.act(c.action, c.arg); }
+                                    TouchArea { clicked => { root.act(c.action, c.arg); } }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        Text {
+                                            text: c.lines[0];
+                                            color: c.active ? #FFFFFF : Theme.text-2;
+                                            font-size: Theme.font-small;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                            accessible-role: none;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.entries.length == 0: Text {
+                            text: root.empty-text;
+                            color: Theme.muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                        for e in root.entries: Rectangle {
+                            background: entry-touch.pressed ? Theme.tint : Theme.surface;
+                            border-radius: Theme.radius;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            accessible-role: button;
+                            accessible-label: e.title;
+                            accessible-description: e.subtitle + ". " + e.detail;
+                            accessible-action-default => { root.open-entry(e.key); }
+                            entry-touch := TouchArea { clicked => { root.open-entry(e.key); } }
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 2px;
+                                Text { text: e.title; color: Theme.navy; font-size: 17px; font-weight: 700; wrap: word-wrap; accessible-role: none; }
+                                if e.subtitle != "": Text { text: e.subtitle; color: Theme.text-2; font-size: Theme.font-small; wrap: word-wrap; accessible-role: none; }
+                                if e.detail != "": Text { text: e.detail; color: Theme.muted; font-size: 13px; wrap: word-wrap; accessible-role: none; }
+                                if e.group != "": Text { text: e.group; color: Theme.primary-text; font-size: 12px; font-weight: 600; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Liability disclaimer: shown at each drug open ──
+            if root.screen == "disclaimer": VerticalLayout {
+                TopBar { title: "Medical & Liability Disclaimer"; back => { root.go-back(); } }
+                ScrollView {
+                    VerticalLayout {
+                        // Keep the blocks at the top when they are shorter than the view.
+                        alignment: start;
+                        padding: 20px;
+                        spacing: 14px;
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "This app is a bedside calculation aid only. It is not a substitute for clinical judgment, institutional protocol, or verification by a pharmacist or physician."; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "By using this calculator, you acknowledge and agree that:"; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "• You are solely and personally responsible for independently verifying every dose, concentration, and flow rate before administration."; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "• This app is provided \"as is,\" with no warranty of accuracy, and the app creator is not liable for any error, bug, or miscalculation."; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "• The app creator is not responsible, by any means, for any damages, injuries, or harm - to you or to any patient - arising from use of this app."; }
+                        Text { wrap: word-wrap; color: Theme.text; font-weight: 700; accessible-role: text; accessible-label: self.text;
+                            text: "If you do not agree, do not use this application."; }
+                        AppButton { text: "I Understand & Agree"; clicked => { root.accept-disclaimer(); } }
+                    }
+                }
+            }
+
+            // ── Calculator ──
+            if root.screen == "calc": VerticalLayout {
+                TopBar {
+                    title: root.calc-title;
+                    subtitle: root.calc-subtitle;
+                    detail: root.calc-detail;
+                    back => { root.go-back(); }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    BlockList {
+                        width: 100%;
+                        height: 100%;
+                        blocks: root.calc-blocks;
+                        extra-bottom: result-bar.visible ? result-bar.height : 0;
+                        act(a, g) => { root.act(a, g); }
+                        field-edited(i, t) => { root.field-edited(i, t); }
+                        open-datetime(i) => { root.act("openDateTime", i); }
+                    }
+                    // Finding F4: with the keyboard open, the result stays visible above it.
+                    result-bar := Rectangle {
+                        visible: root.keyboard-open && root.result-value != "";
+                        y: parent.height - self.height;
+                        height: bar.preferred-height;
+                        background: Theme.navy-deep;
+                        accessible-role: text;
+                        accessible-label: root.result-label + ": " + root.result-value + " " + root.result-unit;
+                        bar := HorizontalLayout {
+                            padding: 10px;
+                            padding-left: 16px;
+                            spacing: 8px;
+                            Text { text: root.result-label; color: #BFDBFE; font-size: Theme.font-small; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+                            Text { text: root.result-value; color: #FFFFFF; font-size: 24px; font-weight: 800; vertical-alignment: center; accessible-role: none; }
+                            Text { text: root.result-unit; color: #DBEAFE; font-size: Theme.font-small; vertical-alignment: center; accessible-role: none; }
+                        }
+                    }
+                }
+            }
+
+            // ── Dosing table ──
+            if root.screen == "table": VerticalLayout {
+                TopBar { title: root.table-title; subtitle: root.table-subtitle; back => { root.go-back(); } }
+                BlockList {
+                    vertical-stretch: 1;
+                    blocks: root.table-blocks;
+                    act(a, g) => { root.act(a, g); }
+                }
+                Rectangle {
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        if root.table-status != "": Text {
+                            text: root.table-status;
+                            color: Theme.text-2;
+                            font-size: Theme.font-small;
+                            wrap: word-wrap;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                        AppButton { text: "Export to Excel (.xlsx) and Share"; clicked => { root.export-table(); } }
+                    }
+                }
+            }
+
+            // ── Quick Reference ──
+            if root.screen == "quickref": VerticalLayout {
+                TopBar { title: "Quick Reference"; subtitle: "Formulas, conversions, and tables"; back => { root.go-back(); } }
+                BlockList {
+                    vertical-stretch: 1;
+                    blocks: root.quickref-blocks;
+                    act(a, g) => { root.act(a, g); }
+                    field-edited(i, t) => { root.act("quickref:" + i, t); }
+                }
+            }
+
+            // ── Math calculator ──
+            if root.screen == "math": VerticalLayout {
+                TopBar { title: "Calculator"; back => { root.go-back(); } }
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    vertical-stretch: 1;
+                    Rectangle {
+                        background: Theme.navy-deep;
+                        border-radius: Theme.radius;
+                        accessible-role: text;
+                        accessible-label: "Result " + root.math-display;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 4px;
+                            Text { text: root.math-history; color: #BFDBFE; font-size: Theme.font-small; horizontal-alignment: right; min-height: 20px; accessible-role: none; }
+                            // Long results wrap, as the website's word-break: break-all does, so no digit is hidden.
+                            Text { text: root.math-display; color: #FFFFFF; font-size: 32px; font-weight: 700; horizontal-alignment: right; wrap: char-wrap; accessible-role: none; }
+                        }
+                    }
+                    for row in [["C", "back", "%", "/"], ["7", "8", "9", "*"], ["4", "5", "6", "-"], ["1", "2", "3", "+"], ["pm", "0", ".", "="]]: HorizontalLayout {
+                        spacing: 10px;
+                        vertical-stretch: 1;
+                        for k in row: AppButton {
+                            // Equal widths: every key starts from the same minimum and preferred width.
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            font-size: 26px;
+                            primary: k == "=";
+                            active: k == "/" || k == "*" || k == "-" || k == "+";
+                            // The Android system fonts have no "⌫" (U+232B) glyph.
+                            text: k == "back" ? "DEL" : k == "pm" ? "±" : k == "*" ? "×" : k == "/" ? "÷" : k == "-" ? "−" : k;
+                            a11y-label: k == "back" ? "Delete" : k == "pm" ? "Change sign" : k == "*" ? "Multiply" : k == "/" ? "Divide"
+                                : k == "-" ? "Minus" : k == "+" ? "Plus" : k == "=" ? "Equals" : k == "C" ? "Clear" : k == "%" ? "Percent"
+                                : k == "." ? "Decimal point" : k;
+                            clicked => { root.math-key(k); }
+                        }
+                    }
+                }
+            }
+
+            // ── About ──
+            if root.screen == "about": VerticalLayout {
+                TopBar { title: "About ICU Drip"; back => { root.go-back(); } }
+                ScrollView {
+                    VerticalLayout {
+                        // Keep the blocks at the top when they are shorter than the view.
+                        alignment: start;
+                        padding: 20px;
+                        spacing: 14px;
+                        Text { text: "ICU Drip"; color: Theme.navy; font-size: 22px; font-weight: 800; accessible-role: text; accessible-label: self.text; }
+                        Text { text: root.version-text; color: Theme.muted; accessible-role: text; accessible-label: self.text; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "A bedside calculator for ICU drug infusions, electrolyte replacement, and basic dose formulas. It gives the same results as the website www.icudrip.com."; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "The app works fully offline. It has no internet permission, and it sends no data."; }
+                        Text { wrap: word-wrap; color: Theme.text; accessible-role: text; accessible-label: self.text;
+                            text: "Clinical disclaimer: this calculator is a reference tool only. Always verify calculations independently. Not a substitute for clinical judgment."; }
+                        Text { text: "Made with Slint"; color: Theme.navy; font-weight: 700; accessible-role: text; accessible-label: self.text; }
+                        AboutSlint { }
+                    }
+                }
+            }
+        }
+
+        // ── Start date and time editor (in the window, not a popup, so the Back key reaches it) ──
+        if root.datetime-open: Rectangle {
+            background: #0F172A99;
+            TouchArea { }
+            Rectangle {
+                x: 16px;
+                width: parent.width - 32px;
+                y: max(root.safe-area-insets.top + 16px, (root.visible-bottom - self.height) / 2);
+                height: editor.preferred-height;
+                background: Theme.surface;
+                border-radius: 16px;
+                accessible-role: groupbox;
+                accessible-label: "IV start date and time";
+                editor := VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "IV start date and time"; color: Theme.navy; font-size: Theme.font-title; font-weight: 700; accessible-role: text; accessible-label: self.text; }
+                    Text { text: root.datetime.text; color: Theme.primary-text; font-size: Theme.font-body; font-weight: 600; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                    Stepper { label: "Day"; value: root.datetime.day; step(d) => { root.datetime-step("day", d); } }
+                    Stepper { label: "Month"; value: root.datetime.month; step(d) => { root.datetime-step("month", d); } }
+                    Stepper { label: "Year"; value: root.datetime.year; step(d) => { root.datetime-step("year", d); } }
+                    Stepper { label: "Hour"; value: root.datetime.hour; step(d) => { root.datetime-step("hour", d); } }
+                    Stepper { label: "Minute"; value: root.datetime.minute; step(d) => { root.datetime-step("minute", d); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AppButton { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; primary: false; text: "Now"; a11y-label: "Set to now"; clicked => { root.datetime-now(); } }
+                        AppButton { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; primary: false; text: "Clear"; a11y-label: "Clear start time"; clicked => { root.datetime-clear(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AppButton { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; primary: false; text: "Cancel"; clicked => { root.datetime-done(false); } }
+                        AppButton { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: "Set"; a11y-label: "Set start time"; clicked => { root.datetime-done(true); } }
+                    }
+                }
+            }
+        }
+    }
+
+    // Focus survives a screen change (spike fix F11): the back handler takes the focus again.
+    changed screen => { back-handler.focus(); }
+    changed datetime-open => { back-handler.focus(); }
+    init => { back-handler.focus(); }
+}

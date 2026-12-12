@@ -1,0 +1,2 @@
+core/src/data.rs linguist-generated=true
+core/tests/fixtures/*.jsonl linguist-generated=true

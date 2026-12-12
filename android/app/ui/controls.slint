@@ -1,0 +1,118 @@
+// Basic controls with the fixed brand colours. Each one has an accessible role and label.
+
+import { Theme } from "theme.slint";
+
+export component AppButton inherits Rectangle {
+    in property <string> text;
+    in property <string> a11y-label: text;
+    in property <bool> primary: true;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <length> font-size: Theme.font-body;
+    callback clicked();
+
+    border-radius: Theme.radius;
+    background: !enabled ? Theme.line : primary ? (touch.pressed ? Theme.primary-dark : Theme.primary)
+        : (touch.pressed ? Theme.tint-border : (active ? Theme.tint : Theme.surface));
+    border-width: primary ? 0 : 1px;
+    border-color: active ? Theme.primary : Theme.line-strong;
+    accessible-role: button;
+    accessible-label: a11y-label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if enabled { clicked(); } }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    // The minimum height is on the layout, so a wrapped label can make the button taller.
+    HorizontalLayout {
+        min-height: Theme.touch;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.muted : root.primary ? #FFFFFF : (root.active ? Theme.primary-text : Theme.text);
+            font-size: root.font-size;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+// A single-line number or text input. The text is pushed in from the app through `value`
+// (for preset buttons and screen changes); typing reports through `edited`.
+export component AppInput inherits Rectangle {
+    in property <string> value;
+    in property <string> placeholder;
+    in property <string> suffix;
+    in property <string> a11y-label;
+    in property <InputType> input-type: InputType.decimal;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback focus-changed(bool);
+
+    min-height: Theme.touch;
+    border-radius: 10px;
+    background: Theme.surface;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.line-strong;
+    accessible-role: text-input;
+    accessible-label: a11y-label;
+    accessible-value: input.text;
+    accessible-placeholder-text: placeholder;
+
+    init => { input.text = value; }
+    changed value => {
+        if input.text != value { input.text = value; }
+    }
+
+    public function focus-input() { input.focus(); }
+
+    TouchArea {
+        clicked => { input.focus(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Rectangle {
+            horizontal-stretch: 1;
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                single-line: true;
+                input-type: root.input-type;
+                font-size: Theme.font-body;
+                color: Theme.text;
+                vertical-alignment: center;
+                selection-background-color: Theme.tint-border;
+                selection-foreground-color: Theme.text;
+                edited => { root.edited(self.text); }
+                changed has-focus => { root.focus-changed(self.has-focus); }
+                accessible-role: none;
+            }
+            if input.text == "" : Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.muted;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if root.suffix != "" : Text {
+            text: root.suffix;
+            color: Theme.muted;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
