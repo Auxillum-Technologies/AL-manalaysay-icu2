@@ -124,5 +124,5 @@ exports.scenarios = ({ rng, createOracle }) => {
       out.push({ name: `${key} #${i}`, steps });
     }
   }
-  return out.map(sc => ({ ...sc, appEdit: appUnitsSuffix }));
+  return out.map(sc => ({ ...sc, appEdits: [appUnitsSuffix] }));
 };

@@ -2225,9 +2225,11 @@ dependencies = [
  "icudrip-core",
  "jni 0.21.1",
  "libc",
+ "roxmltree",
  "rust_xlsxwriter",
  "slint",
  "slint-build",
+ "zip",
 ]
 
 [[package]]

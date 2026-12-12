@@ -427,3 +427,17 @@ fn android_main(android_app: slint::android::AndroidApp) {
     slint::android::init(android_app).expect("Slint Android backend");
     run().expect("ICU Drip event loop");
 }
+
+#[cfg(test)]
+mod about_tests {
+    // Android 0.1 review finding F14: the About text must be true. The app differs from the
+    // website on purpose (see the README list of differences), so it must not say that it
+    // gives the same results.
+    const MAIN: &str = include_str!("../ui/main.slint");
+
+    #[test]
+    fn about_does_not_claim_the_same_results_as_the_website() {
+        assert!(!MAIN.contains("same results as the website"));
+        assert!(MAIN.contains("Some results differ from the website on purpose"));
+    }
+}

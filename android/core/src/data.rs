@@ -635,7 +635,7 @@ pub static DRUGS: &[Drug] = &[
         dose_range_labels: Some(DoseRangeLabels { low: "Minor (25-50 mcg)", mid: "Moderate (50-100 mcg)", high: "Major (100-200 mcg)" }),
         volumes: &[
         ],
-        notes: Some("Potent synthetic μ-opioid receptor agonist (50-100x morphine potency). Standard stock: 50 mcg/mL. Dilutions: 20, 10, 4 mcg/mL. Fast onset (1-2 min). High alert: monitor respiratory status continuously. Have Naloxone (Narcan) immediately available."),
+        notes: Some("Potent synthetic μ-opioid receptor agonist (50-100x morphine potency). Standard stock: 50 mcg/mL. Dilutions: 20, 10, 4 mcg/mL. Fast onset (1-2 min). High alert: monitor respiratory status continuously. Have Naloxone immediately available."),
         bolus: None,
         protocols: &[
         ],

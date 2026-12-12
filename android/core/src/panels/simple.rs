@@ -31,8 +31,9 @@ pub fn electrolyte_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
         ("calcWeight", state.weight.clone(), FieldKind::Number),
         ("calcLabValue", state.lab_value.clone(), FieldKind::Number),
     ];
+    // The website field starts at "250". The app field starts empty (Android 0.1 review finding F3).
     if drug.formula == Formula::ElectrolyteDeficit {
-        f.push(("calcIvfVol", "250".into(), FieldKind::Number));
+        f.push(("calcIvfVol", String::new(), FieldKind::Number));
     }
     f
 }
@@ -99,14 +100,20 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
 
     let pedia = state.patient_type == PatientType::Pedia;
     if let Some(r) = calc::electrolyte_deficit(drug, &state.lab_value, &state.weight, pedia) {
-        if is_k {
-            // parseFloat(document.getElementById('calcIvfVol')?.value || 250)
-            let ivf_text = field("calcIvfVol");
-            let ivf = if ivf_text.is_empty() {
-                250.0
-            } else {
-                js::parse_float(&ivf_text)
-            };
+        // The website uses parseFloat(calcIvfVol.value || 250), so a blank volume becomes
+        // 250 mL. The app needs a volume above 0 for the mixing result (Android 0.1 review finding F3):
+        // 0 mL of IVF would mean undiluted KCL.
+        let ivf = js::parse_float(&field("calcIvfVol"));
+        let has_ivf = ivf > 0.0;
+        if is_k && !has_ivf {
+            b.push(Block::Card {
+                title: "Enter IVF Volume".into(),
+                text:
+                    "Enter the IVF volume in mL to calculate the K⁺ deficit and the mixing volumes."
+                        .into(),
+                tone: Tone::Neutral,
+            });
+        } else if is_k {
             let total = r.stock_ml + ivf;
             b.push(Block::Result(ResultCard {
                 label: "K⁺ Deficit".into(),

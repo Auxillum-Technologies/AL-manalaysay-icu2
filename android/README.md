@@ -135,6 +135,7 @@ The adb server uses port 5137, so it does not touch another adb server on the co
 The app shows the same results as the website, with these deliberate differences.
 The ADR (`docs/adr/0001-android-app-in-rust-with-slint.md`) has the same list.
 Each difference that changes a page has an "app" record in the parity fixtures or a core test, and the test fails if the app goes back to the website behavior.
+The tests for the Android 0.1 review findings are in `android/core/tests/review_findings.rs` and `android/app/src/export.rs`.
 
 - Volumes use mL, never cc.
   A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".
@@ -168,6 +169,34 @@ Each difference that changes a page has an "app" record in the parity fixtures o
   The website keeps the old warning and marker on the page.
 - The heparin units/kg/hr dosing table has 30 rows or fewer.
   For a weight below about 0.14 kg, the website table has more rows, and a very low weight can stop the page.
+- A negative value in any other number field of a calculator shows the message "Value must not be negative. Check this field.", and the calculator shows no result (Android 0.1 review finding F1).
+  This includes rates, volumes, concentrations, tablet strengths, and lab values, and also "-0".
+  The partial-zero rule above does not change.
+  The website calculates with the negative value: a Dopamine rate of -10 mL/hr gives -1.9048 mcg/kg/min, and a potassium lab value of -3 gives 126 mEq.
+- A number that is too large for the calculator, for example a pasted "1e400", is an empty field (review finding F10).
+  The website shows "Infinity mL/hr".
+- The calculator never fills a blank field with an example value (review findings F2 and F3).
+  When a value that a result or a table needs is blank or not above 0, the app shows a message that asks for it.
+  - The drip dosing table of a drug with a weight field needs the weight.
+    Without it, the table shows "Enter the patient weight in the calculator first." and has no rows and no export.
+    The website table uses 70 kg.
+  - A dosing table without a patient weight, for example heparin units/hr, Isosorbide Dinitrate, or a formula table, has no weight line in the subtitle, the information boxes, or the export.
+    The website shows "Weight: 70 kg" for these tables also.
+  - The formula tables (tablet, liquid, injection, IV flow rate, drop rate, and weight-based dose) and the Fentanyl table ask for each blank input.
+    The website uses example values: 250 mg/tab, 125 mg / 5 mL, 1000 mg / 10 mL, 1000 mL, 500 mL with 20 gtt/mL, 15 mg/kg, and 50 mcg/mL.
+  - The Fentanyl calculator shows "Enter Concentration or Tap a Preset" when the concentration is blank or 0.
+    The website uses 50 mcg/mL.
+    The concentration field starts at 50 mcg/mL, a standard stock, and keeps a blank value across a mode change.
+  - The potassium IVF volume field starts empty, and the K⁺ result and the mixing volumes need a volume above 0.
+    The website field starts at 250 mL and uses 250 mL for a blank field.
+- The electrolyte calculators and Custom Drip have no dosing table (review finding F4).
+  The app has no button that opens these tables.
+  The old electrolyte table had rows of up to 100 mEq/hr of potassium, which is not safe.
+- A change of the heparin mode clears the dose (review finding F6).
+  The website keeps the number: 1000 units/hr becomes 80000 units/hr after a change to units/kg/hr with 80 kg.
+- The app uses generic drug names, never brand names (review finding F7).
+  The export file name uses the generic name, for example "ICU-Drip-norepinephrine-dosing-table.xlsx", as the website CSV file name does.
+  The Fentanyl notice says "Naloxone", where the website says "Naloxone (Narcan)".
 
 A number with a comma, for example "25,000", stays empty, as on the website.
 The app does not read the comma as a decimal point or as a thousands separator.

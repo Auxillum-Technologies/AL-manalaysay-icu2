@@ -277,7 +277,8 @@ pub fn parse_float(s: &str) -> f64 {
 /// A browser number field gives an empty value for text that is not a number,
 /// so text that is not a complete number gives `NaN` here. A "," also gives `NaN`,
 /// as in the browser: "25,000" must not become 25. A number that ends in "."
-/// (while the user types "5.") counts as complete.
+/// (while the user types "5.") counts as complete. A number too large for a double
+/// ("1e400") also gives `NaN` (Android 0.1 review finding F10), so a field never holds Infinity.
 pub fn parse_input(text: &str) -> f64 {
     let t = text.trim();
     if t.is_empty() {
@@ -319,7 +320,12 @@ pub fn parse_input(text: &str) -> f64 {
     if i != b.len() {
         return f64::NAN;
     }
-    parse_float(t)
+    let v = parse_float(t);
+    if v.is_finite() {
+        v
+    } else {
+        f64::NAN
+    }
 }
 
 /// `true` when `text` is an HTML "valid floating-point number", which a browser number
@@ -494,6 +500,10 @@ mod tests {
         assert!(parse_input("").is_nan());
         assert!(parse_input("-").is_nan());
         assert!(parse_input("1e").is_nan());
+        // Review finding F10: too large for a double is empty, not Infinity.
+        assert!(parse_input("1e400").is_nan());
+        assert!(parse_input("-1e400").is_nan());
+        assert_eq!(parse_input("1e308"), 1e308);
     }
 
     #[test]

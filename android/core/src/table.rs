@@ -8,10 +8,20 @@
 //!
 //! The text is the app text of the website text: mL for cc, and "-" for the en dash and
 //! the em dash.
+//!
+//! Deliberate differences from the website (Android 0.1 review findings F2, F3, F4):
+//! - A table never uses an example value for a blank input. The website uses 70 kg for a
+//!   blank weight and example values for the formula tables (250 mg/tab, 125 mg / 5 mL,
+//!   1000 mg / 10 mL, 1000 mL, 500 mL, 15 mg/kg, 50 mcg/mL). The app table shows a message
+//!   that names the missing inputs, and no rows.
+//! - A table whose calculator has no weight field has no weight line.
+//! - The electrolyte calculators and Custom Drip have no table. No screen opens one, and
+//!   the website electrolyte table lists up to 100 mEq/hr of potassium.
 
 use crate::calc::{self, Conc, CustomMix};
 use crate::js::{self, format_number};
 use crate::model::{Drug, Formula};
+use crate::panels::standard::needs_weight;
 use crate::session::{ConcSelection, HeparinMode, Session, State};
 use crate::view::normalize_line;
 
@@ -164,17 +174,20 @@ impl DosingTable {
         }
     }
 
-    /// The modal subtitle.
+    /// The modal subtitle. A table without a weight has no weight part.
     pub fn subtitle(&self) -> String {
         if self.message.is_some() {
             return self.medication();
         }
-        format!(
-            "{} - {} | Weight: {}",
-            self.medication(),
-            self.conc_label,
-            self.weight_text("Standard")
-        )
+        match self.weight {
+            Some(_) => format!(
+                "{} - {} | Weight: {}",
+                self.medication(),
+                self.conc_label,
+                self.weight_text("Standard")
+            ),
+            None => format!("{} - {}", self.medication(), self.conc_label),
+        }
     }
 
     /// The information boxes above the table: label and value.
@@ -183,12 +196,15 @@ impl DosingTable {
             Some(r) => format!("{} - {} {}", s(r.min), s(r.max), self.drug.dose_unit),
             None => "Full Range".to_string(),
         };
-        vec![
+        let mut info = vec![
             ("Medication", self.medication()),
             ("Concentration", self.conc_label.clone()),
-            ("Patient Weight", self.weight_text("N/A")),
-            ("Dose Range", range),
-        ]
+        ];
+        if self.weight.is_some() {
+            info.push(("Patient Weight", self.weight_text("N/A")));
+        }
+        info.push(("Dose Range", range));
+        info
     }
 
     /// The column headers of the modal table.
@@ -280,8 +296,9 @@ pub fn dosing_table(session: &Session) -> Option<DosingTable> {
 }
 
 /// The export rows, cell by cell, as `exportDosingTableCSV` writes them: the title, the
-/// medication, the concentration, the weight, an empty row, the headers, then one row per
-/// dose. The proof column uses "*" and "/" for "×" and "÷". A table without rows has no export.
+/// medication, the concentration, the weight (only for a table with a weight), an empty
+/// row, the headers, then one row per dose. The proof column uses "*" and "/" for "×" and
+/// "÷". A table without rows has no export.
 pub fn export_rows(table: &DosingTable) -> Vec<Vec<String>> {
     if table.rows.is_empty() {
         return Vec::new();
@@ -290,9 +307,14 @@ pub fn export_rows(table: &DosingTable) -> Vec<Vec<String>> {
         vec![EXPORT_TITLE.to_string()],
         vec![format!("Medication: {}", table.medication())],
         vec![format!("Concentration: {}", table.conc_label)],
-        vec![format!("Patient Weight: {}", table.weight_text("Standard"))],
-        Vec::new(),
     ];
+    if table.weight.is_some() {
+        out.push(vec![format!(
+            "Patient Weight: {}",
+            table.weight_text("Standard")
+        )]);
+    }
+    out.push(Vec::new());
     out.push(match &table.custom_headers {
         Some(h) => h.to_vec(),
         None => vec![
@@ -327,30 +349,53 @@ pub fn table_data(session: &Session) -> DosingTable {
         .drug
         .or_else(|| crate::model::drug("dopamine"))
         .expect("the drug data has Dopamine");
-    let state = &session.state;
-    let weight = or(js::parse_float(&state.weight), None, 70.0);
-    match drug.formula {
+    let result = match drug.formula {
         Formula::FentanylCalc => fentanyl(session, drug),
         Formula::TabletCalc => tablet(session, drug),
         Formula::LiquidCalc | Formula::InjectionCalc => liquid(session, drug),
         Formula::IvFlowRateCalc => iv_flow_rate(session, drug),
         Formula::DropRateCalc => drop_rate(session, drug),
         Formula::WeightDoseCalc => weight_dose(session, drug),
-        Formula::Protocol => protocol(drug),
-        Formula::ElectrolyteDeficit | Formula::ElectrolyteDeficitNa | Formula::BicarbDeficit => {
-            electrolyte(drug, weight)
-        }
-        Formula::CustomDrip => custom_drip(state, drug),
-        _ => drip(state, drug, weight),
+        Formula::Protocol => Ok(protocol(drug)),
+        // No table (Android 0.1 review finding F4): no rows and no message, so no screen opens.
+        Formula::ElectrolyteDeficit
+        | Formula::ElectrolyteDeficitNa
+        | Formula::BicarbDeficit
+        | Formula::CustomDrip => Ok(DosingTable::new(drug, "", None)),
+        _ => drip(&session.state, drug),
+    };
+    result.unwrap_or_else(|message| DosingTable::with_message(drug, "", message))
+}
+
+/// The text of a table message for the missing inputs, for example "Enter the total volume
+/// in the calculator first.".
+fn missing_text(names: &[&str]) -> String {
+    format!("Enter {} in the calculator first.", names.join(" and "))
+}
+
+/// The values of the number fields `inputs` (field id and name), each above 0, or the
+/// message that names the missing ones. The app never uses an example value for a blank
+/// input (Android 0.1 review finding F3).
+fn needed<const N: usize>(
+    session: &Session,
+    inputs: [(&str, &str); N],
+) -> Result<[f64; N], String> {
+    let values = inputs.map(|(id, _)| session.field_number(id));
+    let missing: Vec<&str> = inputs
+        .iter()
+        .zip(values)
+        .filter(|(_, v)| v.is_nan() || *v <= 0.0)
+        .map(|((_, name), _)| *name)
+        .collect();
+    if missing.is_empty() {
+        Ok(values)
+    } else {
+        Err(missing_text(&missing))
     }
 }
 
-fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
-    let conc = or(
-        session.field_number("fentanylConc"),
-        Some(session.state.fentanyl_conc),
-        50.0,
-    );
+fn fentanyl(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
+    let [conc] = needed(session, [("fentanylConc", "the fentanyl concentration")])?;
     let volumes = [
         0.1, 0.2, 0.25, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0,
     ];
@@ -396,19 +441,18 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> DosingTable {
             }
         })
         .collect();
-    t
+    Ok(t)
 }
 
 /// The website reads an undeclared `availUnit` in this branch and throws a ReferenceError
 /// (app.js generateDosingTableData, tabletCalc). The app uses the tablet strength unit from
 /// the unit selector, as the liquid branch declares it, and divides by the strength in mg,
 /// as the tablet calculator does.
-fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
-    let avail = or(
-        session.field_number("basicAvailableDose"),
-        drug.example.available,
-        250.0,
-    );
+fn tablet(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
+    let [avail] = needed(
+        session,
+        [("basicAvailableDose", "the available dose per tablet")],
+    )?;
     let avail_unit = basic_unit(
         session,
         "basicAvailableUnit",
@@ -461,21 +505,18 @@ fn tablet(session: &Session, drug: &'static Drug) -> DosingTable {
             )
         })
         .collect();
-    t
+    Ok(t)
 }
 
-fn liquid(session: &Session, drug: &'static Drug) -> DosingTable {
+fn liquid(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
     let is_liquid = drug.formula == Formula::LiquidCalc;
-    let avail = or(
-        session.field_number("basicAvailableDose"),
-        drug.example.available,
-        if is_liquid { 125.0 } else { 1000.0 },
-    );
-    let avail_vol = or(
-        session.field_number("basicAvailVol"),
-        drug.example.avail_vol,
-        if is_liquid { 5.0 } else { 10.0 },
-    );
+    let [avail, avail_vol] = needed(
+        session,
+        [
+            ("basicAvailableDose", "the available dose"),
+            ("basicAvailVol", "the available volume"),
+        ],
+    )?;
     let units = &session.state.basic_units;
     let pres_unit = basic_unit(session, "basicPrescribedUnit", &units.prescribed);
     let avail_unit = basic_unit(session, "basicAvailableUnit", &units.available);
@@ -578,19 +619,15 @@ fn liquid(session: &Session, drug: &'static Drug) -> DosingTable {
             column_row(d, vol_req, cols)
         })
         .collect();
-    t
+    Ok(t)
 }
 
 const HOURS: [f64; 13] = [
     0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0,
 ];
 
-fn iv_flow_rate(session: &Session, drug: &'static Drug) -> DosingTable {
-    let vol = or(
-        session.field_number("basicTotalVol"),
-        drug.example.volume,
-        1000.0,
-    );
+fn iv_flow_rate(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
+    let [vol] = needed(session, [("basicTotalVol", "the total volume")])?;
     let mut t = DosingTable::new(drug, format!("Total Infusion: {} mL", s(vol)), None);
     t.custom_headers = headers([
         "Column 1: Infusion Duration",
@@ -620,20 +657,17 @@ fn iv_flow_rate(session: &Session, drug: &'static Drug) -> DosingTable {
             )
         })
         .collect();
-    t
+    Ok(t)
 }
 
-fn drop_rate(session: &Session, drug: &'static Drug) -> DosingTable {
-    let vol = or(
-        session.field_number("basicTotalVol"),
-        drug.example.volume,
-        500.0,
-    );
-    let drop_factor = or(
-        session.field_number("basicDropFactor"),
-        drug.example.drop_factor,
-        20.0,
-    );
+fn drop_rate(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
+    let [vol, drop_factor] = needed(
+        session,
+        [
+            ("basicTotalVol", "the total volume"),
+            ("basicDropFactor", "the drop factor"),
+        ],
+    )?;
     let label = format!(
         "Volume: {} mL | Drop Factor: {} gtt/mL",
         s(vol),
@@ -674,15 +708,11 @@ fn drop_rate(session: &Session, drug: &'static Drug) -> DosingTable {
             )
         })
         .collect();
-    t
+    Ok(t)
 }
 
-fn weight_dose(session: &Session, drug: &'static Drug) -> DosingTable {
-    let dose_per_kg = or(
-        session.field_number("basicDosePerKg"),
-        drug.example.dose_per_kg,
-        15.0,
-    );
+fn weight_dose(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
+    let [dose_per_kg] = needed(session, [("basicDosePerKg", "the dose per kilogram")])?;
     let unit = basic_unit(
         session,
         "basicDosePerKgUnit",
@@ -735,7 +765,7 @@ fn weight_dose(session: &Session, drug: &'static Drug) -> DosingTable {
             )
         })
         .collect();
-    t
+    Ok(t)
 }
 
 fn protocol(drug: &'static Drug) -> DosingTable {
@@ -759,115 +789,10 @@ fn protocol(drug: &'static Drug) -> DosingTable {
     t
 }
 
-fn electrolyte(drug: &'static Drug, weight: f64) -> DosingTable {
-    let mut t = DosingTable::new(drug, "Electrolyte Replacement Protocol", Some(weight));
-    t.rows = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 80.0, 100.0]
-        .iter()
-        .map(|&r| TableRow {
-            dose: r,
-            rate: r,
-            dose_text: format!("{} mEq/hr", s(r)),
-            rate_text: format!("{} mL/hr", s(r)),
-            macro_text: n2((r * 15.0) / 60.0),
-            micro_text: n2(r),
-            hourly_text: format!("{} mEq/hr", s(r)),
-            proof: format!("Infusion at {} mL/hr (max 20 mEq/hr peripheral)", s(r)),
-            cols: None,
-        })
-        .collect();
-    t
-}
-
-// `!(x > 0.0)` is true for NaN, as `!(x > 0)` in app.js: an empty field is NaN.
-#[allow(clippy::neg_cmp_op_on_partial_ord)]
-fn custom_drip(state: &State, drug: &'static Drug) -> DosingTable {
-    let amount = js::parse_float(&state.custom_drug_amount);
-    let vol = js::parse_float(&state.custom_total_vol);
-    let drug_unit = if state.custom_drug_unit.is_empty() {
-        "mg"
-    } else {
-        state.custom_drug_unit.as_str()
-    };
-    let dose_unit = if state.custom_dose_unit.is_empty() {
-        "mcg/kg/min"
-    } else {
-        state.custom_dose_unit.as_str()
-    };
-    let mut missing = Vec::new();
-    if !(amount > 0.0) {
-        missing.push("amount");
-    }
-    if !(vol > 0.0) {
-        missing.push("volume");
-    }
-    if !missing.is_empty() {
-        let message = calc::custom_mix_missing_text(&missing, "in the calculator first");
-        return DosingTable::with_message(drug, "Custom Drip", message);
-    }
-    if !calc::custom_drip_units_match(drug_unit, dose_unit) {
-        let message = format!(
-            "The drug amount ({}) and the dose unit ({}) do not match. Select a matching dose unit in the calculator first.",
-            drug_unit, dose_unit
-        );
-        return DosingTable::with_message(drug, "Custom Drip", message);
-    }
-    let weight_based = dose_unit.contains("/kg/");
-    let typed_weight = js::parse_float(&state.weight);
-    if weight_based && !(typed_weight > 0.0) {
-        return DosingTable::with_message(
-            drug,
-            "Custom Drip",
-            "Enter the patient weight in the calculator first.".into(),
-        );
-    }
-    let table_weight = if weight_based {
-        Some(typed_weight)
-    } else {
-        None
-    };
-    let conc_per_ml = calc::custom_drip_conc_per_ml(amount, drug_unit, vol);
-    let base_unit = if drug_unit == "units" { "units" } else { "mcg" };
-    let label = format!(
-        "Custom ({} {} in {} mL = {} {}/mL)",
-        n2(amount),
-        drug_unit,
-        n2(vol),
-        n2(conc_per_ml),
-        base_unit
-    );
-    let mut t = DosingTable::new(drug, label, table_weight);
-    t.rows = (1..=15)
-        .map(|d| {
-            let d = d as f64;
-            let hourly = calc::custom_drip_hourly_amount(dose_unit, d, calc::val(table_weight));
-            let rate = hourly / conc_per_ml;
-            TableRow {
-                dose: d,
-                rate,
-                dose_text: format!("{} {}", s(d), dose_unit),
-                rate_text: n2(rate),
-                macro_text: n2((rate * 15.0) / 60.0),
-                micro_text: n2(rate),
-                hourly_text: format!("{} {}/hr", n2(hourly), base_unit),
-                proof: format!(
-                    "{} {}/hr ÷ {} {}/mL = {} mL/hr",
-                    n2(hourly),
-                    base_unit,
-                    n2(conc_per_ml),
-                    base_unit,
-                    n2(rate)
-                ),
-                cols: None,
-            }
-        })
-        .collect();
-    t
-}
-
 /// The drip table of the standard calculators.
 // `!(x > 0.0)` is true for NaN, as `!(x > 0)` in app.js: an empty field is NaN.
 #[allow(clippy::neg_cmp_op_on_partial_ord)]
-fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
+fn drip(state: &State, drug: &'static Drug) -> Result<DosingTable, String> {
     let mut conc: Option<Conc> = None;
     if state.selected_volume == "custom" || state.selected_conc == ConcSelection::Custom {
         match calc::resolve_custom_mix(
@@ -879,22 +804,27 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
             CustomMix::Conc(c) => conc = Some(c),
             CustomMix::Missing(m) => {
                 let message = calc::custom_mix_missing_text(&m, "in the calculator first");
-                return DosingTable::with_message(drug, "Custom Mix", message);
+                return Ok(DosingTable::with_message(drug, "Custom Mix", message));
             }
         }
     }
 
-    // Heparin units/kg/hr: the rates depend on the weight, so the table uses only a typed weight.
+    // The rates of a weight-based drug depend on the weight, so the table uses only a typed
+    // weight. The website asks for it only in heparin units/kg/hr and uses 70 kg for the
+    // other drugs (Android 0.1 review finding F2). A drug without a weight field has no table weight.
     let heparin_weight_mode =
         drug.formula == Formula::Heparin && state.heparin_mode == HeparinMode::UnitsPerKgPerHr;
-    let typed_weight = js::parse_float(&state.weight);
-    if heparin_weight_mode && !(typed_weight > 0.0) {
-        return DosingTable::with_message(
-            drug,
-            "",
-            "Enter the patient weight in the calculator first.".into(),
-        );
-    }
+    let table_weight = if needs_weight(drug, state) {
+        let typed_weight = js::parse_float(&state.weight);
+        if !(typed_weight > 0.0) {
+            return Err(missing_text(&["the patient weight"]));
+        }
+        Some(typed_weight)
+    } else {
+        None
+    };
+    // The formulas of a drug without a weight field do not read the weight.
+    let weight = table_weight.unwrap_or(f64::NAN);
 
     if conc.is_none() && !drug.volumes.is_empty() {
         let concs = drug
@@ -968,7 +898,7 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
     };
     let doses = dose_list(drug, heparin_weight_mode, min_dose, max_dose, weight);
 
-    let mut t = DosingTable::new(drug, conc_label, Some(weight));
+    let mut t = DosingTable::new(drug, conc_label, table_weight);
     t.dose_unit = Some(table_dose_unit.to_string());
     for d in doses {
         let Some(result) = calc::dose_to_rate(drug, state.heparin_mode, d, weight, &conc) else {
@@ -1062,7 +992,7 @@ fn drip(state: &State, drug: &'static Drug, weight: f64) -> DosingTable {
             cols: None,
         });
     }
-    t
+    Ok(t)
 }
 
 /// The most rows of a heparin units/kg/hr table.

@@ -74,7 +74,9 @@ pub struct State {
     pub patient_type: PatientType,
     pub lab_value: String,
     pub base_deficit: String,
-    pub fentanyl_conc: f64,
+    /// The Fentanyl concentration text. It starts at "50" (the standard stock) and keeps
+    /// a blank, so a panel render after a mode change does not fill it again.
+    pub fentanyl_conc: String,
     pub basic_units: BasicUnits,
     pub preset_custom_vol: String,
     pub preset_custom_amt: String,
@@ -101,7 +103,7 @@ impl Default for State {
             patient_type: PatientType::Adult,
             lab_value: String::new(),
             base_deficit: String::new(),
-            fentanyl_conc: 50.0,
+            fentanyl_conc: "50".into(),
             basic_units: BasicUnits::default(),
             preset_custom_vol: String::new(),
             preset_custom_amt: String::new(),
@@ -217,10 +219,9 @@ impl Session {
             "customDoseUnit" => s.custom_dose_unit = value,
             "presetCustomVol" => s.preset_custom_vol = value,
             "presetCustomAmt" => s.preset_custom_amt = value,
-            "fentanylConc" => {
-                let c = js::parse_float(&value);
-                s.fentanyl_conc = if js::truthy(c) { c } else { 50.0 };
-            }
+            // A deliberate difference (Android 0.1 review finding F3): a blank or "0" concentration
+            // stays as typed, so the calculator asks for it. The website keeps 50 mcg/mL.
+            "fentanylConc" => s.fentanyl_conc = value,
             "ivCustomVolume" => s.iv_custom_volume = value,
             "ivDripSet" => s.iv_drip_set = value,
             "ivStart" => s.iv_start = value,
@@ -262,12 +263,19 @@ impl Session {
                 };
                 self.render_panel();
             }
+            // A deliberate difference (Android 0.1 review finding F6): a mode change clears the dose,
+            // because the number would mean another unit (units/hr or units/kg/hr). The
+            // website keeps state.dose, so 1000 units/hr becomes 1000 units/kg/hr.
             "setHeparinMode" => {
-                self.state.heparin_mode = if arg == "unitsPerKgPerHr" {
+                let mode = if arg == "unitsPerKgPerHr" {
                     HeparinMode::UnitsPerKgPerHr
                 } else {
                     HeparinMode::UnitsPerHr
                 };
+                if mode != self.state.heparin_mode {
+                    self.state.dose.clear();
+                }
+                self.state.heparin_mode = mode;
                 self.render_panel();
             }
             "setPatientType" => {
@@ -325,12 +333,12 @@ impl Session {
         }
     }
 
-    /// The inputs that the calculators read: a weight or a dose of 0 or less is empty
-    /// (see [`crate::limits::not_positive`]).
+    /// The inputs that the calculators read: a weight or a dose of 0 or less, and a
+    /// negative value in any other number field, is empty (see [`crate::limits::refused`]).
     pub fn accepted(&self) -> Session {
         let mut s = self.clone();
         for (id, f) in &self.fields {
-            if crate::limits::not_positive(id, &f.value).is_some() {
+            if f.kind == FieldKind::Number && crate::limits::refused(id, &f.value).is_some() {
                 s.set_field(id, "");
             }
         }

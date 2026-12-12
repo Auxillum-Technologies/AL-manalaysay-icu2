@@ -31,19 +31,10 @@ fn is_forward(state: &State) -> bool {
     state.calc_mode != CalcMode::RateToDose
 }
 
-/// `state.fentanylConc || 50`.
-fn current_conc(state: &State) -> f64 {
-    if js::truthy(state.fentanyl_conc) {
-        state.fentanyl_conc
-    } else {
-        50.0
-    }
-}
-
 pub fn panel_fields(_drug: &Drug, state: &State) -> Vec<PanelField> {
     let mut f = vec![(
         "fentanylConc",
-        js::to_string(current_conc(state)),
+        state.fentanyl_conc.clone(),
         FieldKind::Number,
     )];
     if is_forward(state) {
@@ -71,13 +62,10 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
         },
     ])];
 
-    // `parseFloat(fentanylConc.value) || state.fentanylConc || 50`.
+    // The website uses `parseFloat(fentanylConc.value) || state.fentanylConc || 50`. The app
+    // uses only the typed concentration: a blank or "0" asks for it (Android 0.1 review finding F3).
     let typed = session.field_number("fentanylConc");
-    let conc = if js::truthy(typed) {
-        typed
-    } else {
-        current_conc(state)
-    };
+    let conc = (typed > 0.0).then_some(typed);
 
     b.push(Block::title("1. Fentanyl Solution Concentration"));
     b.push(number_field(
@@ -94,7 +82,7 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
             .iter()
             .map(|(v, label)| Choice {
                 lines: vec![label.to_string()],
-                active: conc == *v,
+                active: conc == Some(*v),
                 action: Action::new(
                     "setBasicInput",
                     format!("fentanylConc={}", js::to_string(*v)),
@@ -151,7 +139,7 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
 
     b.push(Block::notice(
         Tone::Warning,
-        "⚠️ HIGH ALERT MEDICATION: Fentanyl is ~50-100× more potent than Morphine. Verify vial concentration before administration. Continuous SpO2, ECG, and respiratory monitoring required. Have Naloxone (Narcan) 0.4 mg immediately available.",
+        "⚠️ HIGH ALERT MEDICATION: Fentanyl is ~50-100× more potent than Morphine. Verify vial concentration before administration. Continuous SpO2, ECG, and respiratory monitoring required. Have Naloxone 0.4 mg immediately available.",
     ));
     b.push(Block::notice(
         Tone::Info,
@@ -184,19 +172,24 @@ fn step(title: &str, description: String, math: String) -> Step {
     }
 }
 
-/// `recalculateFentanyl(drug, resultEl)`.
-fn result(session: &Session, forward: bool, conc: f64) -> Vec<Block> {
+/// `recalculateFentanyl(drug, resultEl)`. Without a concentration (`conc` None) the card
+/// asks for it.
+fn result(session: &Session, forward: bool, conc: Option<f64>) -> Vec<Block> {
     let state = &session.state;
     let s = js::to_string;
-    let empty = |msg: &str| {
+    let card_for = |what: &str, msg: &str| {
         vec![Block::Card {
-            title: format!(
-                "Enter {} or Tap a Preset",
-                if forward { "Volume" } else { "Dose" }
-            ),
+            title: format!("Enter {what} or Tap a Preset"),
             text: msg.into(),
             tone: Tone::Neutral,
         }]
+    };
+    let empty = |msg: &str| card_for(if forward { "Volume" } else { "Dose" }, msg);
+    let Some(conc) = conc else {
+        return card_for(
+            "Concentration",
+            "Enter the fentanyl solution concentration in mcg/mL to calculate.",
+        );
     };
     let card: ResultCard;
     let equation: String;

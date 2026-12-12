@@ -25,3 +25,8 @@ path = "src/main.rs"
 
 [build-dependencies]
 slint-build = "=1.19.1"
+
+[dev-dependencies]
+# Read the exported .xlsx back in the export tests (Android 0.1 review finding F13).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+roxmltree = "0.21"
