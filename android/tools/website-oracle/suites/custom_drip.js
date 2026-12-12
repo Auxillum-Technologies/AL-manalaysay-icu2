@@ -75,16 +75,22 @@ exports.scenarios = ({ rng }) => {
   add('custom mismatch before dose', [open, ['set', 'customDrugAmount', '25000'], ['set', 'customDrugUnit', 'units'],
     ['set', 'customTotalVol', '500']]);
 
+  // The weight warning above 300 kg and the weight and dose messages, with a mixture and a
+  // /kg dose unit.
+  const mix = [open, ['set', 'customDrugAmount', '400'], ['set', 'customDrugUnit', 'mg'],
+    ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/kg/min']];
+  add('custom weight 350 shows the weight warning', [...mix, ['set', 'calcWeight', '350'], ['set', 'calcDose', '5']]);
+  add('custom weight -1 shows the weight message', [...mix, ['set', 'calcWeight', '-1'], ['set', 'calcDose', '5']]);
+  add('custom dose -1 shows the dose message', [...mix, ['set', 'calcWeight', '70'], ['set', 'calcDose', '-1']]);
+
   // The inputs stay in state across a mode change and across a new open.
   add('custom mode change keeps inputs', [open, ['set', 'customDrugAmount', '4'], ['set', 'customDrugUnit', 'mg'],
     ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '8'], reverse,
     ['set', 'calcRate', '30'], forward]);
-  // The website keeps these inputs when the calculator opens again. The app resets every
-  // input (captain decision O2, 2026-12-11: no typed value carries over; a kept mg/mcg unit
-  // is the 1000x risk of app.js:1066). One scenario per input: the input is set, another
-  // calculator opens, Custom Drip opens again, and the other inputs are typed again.
-  // The app must show the website page of a fresh open with the same typed inputs.
-  const reason = 'captain decision O2: every input resets when a calculator opens';
+  // Every input resets when the calculator opens again (captain decision O2, 2026-12-11: no
+  // typed value carries over; a kept mg/mcg unit can cause a 1000x dose error). One scenario
+  // per input: the input is set, another calculator opens, Custom Drip opens again, and the
+  // other inputs are typed again.
   const away = ['call', 'openCalculator', 'fentanyl'];
   const typed = {
     customDrugAmount: ['set', 'customDrugAmount', '200'],
@@ -105,7 +111,6 @@ exports.scenarios = ({ rng }) => {
       name: `custom reopen resets ${id}`,
       steps: [open, kept[id], away, open, ...after],
       extra: o => ({ lines: visibleLines(o) }),
-      appDiffers: { reason, steps: [open, ...after] },
     });
   }
 

@@ -151,8 +151,7 @@ pub fn page(session: &Session, _drug: &Drug) -> Vec<Block> {
 /// Standard syringe sizes in mL, smallest first.
 const SYRINGE_SIZES_ML: [u32; 8] = [1, 3, 5, 10, 20, 30, 50, 60];
 
-/// The smallest standard syringe that holds `vol` mL. The website stops at "5 mL Syringe",
-/// also for a larger volume; the app names a syringe that holds the volume.
+/// The smallest standard syringe that holds `vol` mL, as on the website.
 fn syringe_for(vol: f64) -> String {
     match SYRINGE_SIZES_ML
         .iter()

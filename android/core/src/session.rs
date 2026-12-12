@@ -140,11 +140,11 @@ impl Session {
         Session::default()
     }
 
-    /// The website `openCalculator(key)`, with one deliberate difference: every input resets.
-    /// The website keeps the Custom Drip amount, drug unit, total volume and dose unit, the
-    /// heparin mode, and the fentanyl concentration. The app resets them too (captain decision
-    /// O2, 2026-12-11: no typed value carries over, because a kept mg/mcg unit can give a
-    /// 1000x error). Only the formula steps toggle, which is not an input, stays.
+    /// The website `openCalculator(key)`: every input resets, including the Custom Drip
+    /// amount, drug unit, total volume and dose unit, the heparin mode, and the fentanyl
+    /// concentration (captain decision O2, 2026-12-11: no typed value carries over, because a
+    /// kept mg/mcg unit can give a 1000x error). Only the formula steps toggle, which is not
+    /// an input, stays.
     /// Returns false when there is no drug with this key.
     pub fn open(&mut self, key: &str) -> bool {
         let Some(drug) = crate::model::drug(key) else {

@@ -182,5 +182,23 @@ exports.scenarios = ({ rng, createOracle }) => {
       }
     }
   }
+
+  // The weight warning above 300 kg, on each basic weight field.
+  for (const mode of ['doseToRate', 'rateToDose']) {
+    const steps = [...open('weightDoseBasic', mode), ['set', 'basicWeight', '350']];
+    steps.push(mode === 'doseToRate' ? ['set', 'basicDosePerKg', '15'] : ['set', 'basicTotalGivenDose', '300']);
+    out.push({ name: `weightDoseBasic ${mode} 350 kg shows the weight warning`, steps });
+  }
+
+  // The dose message of 0 or less, after the unit choices of its field.
+  for (const key of ['tabletCalc', 'liquidCalc', 'injectionCalc']) {
+    out.push({ name: `${key} doseToRate dose -1 shows the dose message`,
+      steps: [...open(key, 'doseToRate'), ...typical(FIELDS[key].doseToRate, ['basicPrescribedDose']),
+        ['set', 'basicPrescribedDose', '-1']] });
+  }
+  out.push({ name: 'weightDoseBasic doseToRate dose per kg -1 shows the dose message',
+    steps: [...open('weightDoseBasic', 'doseToRate'), ['set', 'basicWeight', '20'], ['set', 'basicDosePerKg', '-1']] });
+  out.push({ name: 'weightDoseBasic rateToDose total dose -1 shows the dose message',
+    steps: [...open('weightDoseBasic', 'rateToDose'), ['set', 'basicWeight', '20'], ['set', 'basicTotalGivenDose', '-1']] });
   return out;
 };

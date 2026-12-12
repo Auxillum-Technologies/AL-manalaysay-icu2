@@ -1,18 +1,6 @@
 // Scenarios for the drip calculators with preset mixtures.
 'use strict';
 
-// App rule (review finding F11): the Vasopressin custom mix field says "units", because the
-// custom mix reads the amount in units and shows U/mL. The website says "mg".
-function appUnitsSuffix(page, o) {
-  const drug = o.app.DRUGS[o.app.state.selectedDrug];
-  const i = page.lines ? page.lines.indexOf('Total Drug Amount Added') : -1;
-  if (!drug || drug.formulaType !== 'unitsPerMin' || i < 0 || page.lines[i + 1] !== 'mg') return null;
-  const edited = [...page.lines];
-  edited[i + 1] = 'units';
-  return { ...page, lines: edited };
-}
-appUnitsSuffix.reason = 'review finding F11: the Vasopressin custom mix amount is in units';
-
 exports.scenarios = ({ rng, createOracle }) => {
   const { DRUGS } = createOracle().app;
   const r = rng(20261211);
@@ -28,14 +16,19 @@ exports.scenarios = ({ rng, createOracle }) => {
   ref('dopamine custom 200 mg in 100 mL = 10.5', [['call', 'setVolume', '100cc'], ['call', 'setConc', 'custom'], ['set', 'presetCustomAmt', '200'], ['set', 'calcWeight', '70'], ['set', 'calcDose', '5']]);
   out.push({ name: 'dobutamine single 1000 mcg/mL 5 mcg/kg/min 70 kg = 21', steps: [['call', 'openCalculator', 'dobutamine'], ['set', 'calcWeight', '70'], ['set', 'calcDose', '5']] });
 
-  // Review finding F12: the website shows 26.25 mL/hr for -70 kg and -5 mcg/kg/min. The app
-  // shows a message and no result (fixtures.js makes the app page with the fields empty).
+  // Review finding F12: a weight or a dose of 0 or less shows a message and no result, on the
+  // website and in the app.
   ref('dopamine -70 kg -5 mcg/kg/min shows no result', [['set', 'calcWeight', '-70'], ['set', 'calcDose', '-5']]);
   ref('dopamine 70 kg 0 mcg/kg/min shows no result', [['set', 'calcWeight', '70'], ['set', 'calcDose', '0']]);
+  ref('dopamine -1 kg shows the weight message', [['set', 'calcWeight', '-1'], ['set', 'calcDose', '5']]);
+  ref('dopamine 0. kg shows no message and no result', [['set', 'calcWeight', '0.'], ['set', 'calcDose', '5']]);
 
-  // Review finding F9: when the user clears the custom amount, the website keeps the old dose
-  // warning and range marker (recalculate returns before it updates them). The app removes
-  // them: it shows the website page of the same inputs typed without the amount.
+  // A weight above 300 kg shows a warning and keeps the result (captain decision 2026-12-11).
+  ref('dopamine 300 kg shows no weight warning', [['set', 'calcWeight', '300'], ['set', 'calcDose', '5']]);
+  ref('dopamine 300.1 kg shows the weight warning', [['set', 'calcWeight', '300.1'], ['set', 'calcDose', '5']]);
+
+  // Review finding F9: when the user clears the custom amount, the dose warning and the range
+  // marker go away.
   {
     const open = ['call', 'openCalculator', 'dopamine'];
     const custom = ['call', 'setConc', 'custom'];
@@ -43,16 +36,14 @@ exports.scenarios = ({ rng, createOracle }) => {
     out.push({
       name: 'dopamine custom amount cleared removes the dose warning',
       steps: [open, custom, ['set', 'presetCustomAmt', '200'], ...typed, ['set', 'presetCustomAmt', '']],
-      appDiffers: { reason: 'review finding F9: no dose warning or range marker without a mixture', steps: [open, custom, ...typed] },
     });
   }
 
-  // Review finding F11 for each Vasopressin custom mix.
+  // Review finding F11: the Vasopressin custom mix amount is in units.
   out.push({ name: 'vasopressin custom mix 20 units', steps: [['call', 'openCalculator', 'vasopressin'], ['call', 'setConc', 'custom'],
     ['set', 'presetCustomAmt', '20'], ['set', 'calcDose', '0.03']] });
 
-  // The website keeps the heparin mode when Heparin opens again. The app resets it
-  // (captain decision O2, 2026-12-11). The app must show the website page of a fresh open.
+  // The heparin mode resets when Heparin opens again (captain decision O2, 2026-12-11).
   {
     const hep = ['call', 'openCalculator', 'heparin'];
     // No weight: the units/hr page has no weight field.
@@ -60,8 +51,13 @@ exports.scenarios = ({ rng, createOracle }) => {
     out.push({
       name: 'heparin reopen resets heparin mode',
       steps: [hep, ['call', 'setHeparinMode', 'unitsPerKgPerHr'], ['call', 'openCalculator', 'dopamine'], hep, ...after],
-      appDiffers: { reason: 'captain decision O2: every input resets when a calculator opens', steps: [hep, ...after] },
     });
+    // The weight warning and the weight message in units/kg/hr.
+    const perKg = [hep, ['call', 'setHeparinMode', 'unitsPerKgPerHr']];
+    out.push({ name: 'heparin units/kg/hr 350 kg shows the weight warning',
+      steps: [...perKg, ['set', 'calcWeight', '350'], ['set', 'calcDose', '18']] });
+    out.push({ name: 'heparin units/kg/hr -1 kg shows the weight message',
+      steps: [...perKg, ['set', 'calcWeight', '-1'], ['set', 'calcDose', '18']] });
   }
 
   // A fixed grid: every drug, both modes, the formula steps on, with a preset mixture and a custom mix.
@@ -124,5 +120,5 @@ exports.scenarios = ({ rng, createOracle }) => {
       out.push({ name: `${key} #${i}`, steps });
     }
   }
-  return out.map(sc => ({ ...sc, appEdits: [appUnitsSuffix] }));
+  return out;
 };

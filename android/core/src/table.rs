@@ -444,10 +444,8 @@ fn fentanyl(session: &Session, drug: &'static Drug) -> Result<DosingTable, Strin
     Ok(t)
 }
 
-/// The website reads an undeclared `availUnit` in this branch and throws a ReferenceError
-/// (app.js generateDosingTableData, tabletCalc). The app uses the tablet strength unit from
-/// the unit selector, as the liquid branch declares it, and divides by the strength in mg,
-/// as the tablet calculator does.
+/// app.js generateDosingTableData, tabletCalc: the tablet strength unit comes from the unit
+/// selector, and the dose is divided by the strength in mg, as the tablet calculator does.
 fn tablet(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
     let [avail] = needed(
         session,
@@ -475,6 +473,9 @@ fn tablet(session: &Session, drug: &'static Drug) -> Result<DosingTable, String>
         "Column 5: Order Note",
         "Column 6: Computation Formula Proof",
     ]);
+    // app.js: String(parseFloat(availMg.toPrecision(12))) removes the float noise of the
+    // unit conversion from the strength text.
+    let avail_mg_text = js::to_string_12_significant(avail_mg);
     t.rows = doses
         .iter()
         .map(|&d| {
@@ -498,9 +499,9 @@ fn tablet(session: &Session, drug: &'static Drug) -> Result<DosingTable, String>
                     format!("{} mg", s(d)),
                     format!("{} Tabs", n2(tabs)),
                     format!("{} half-tabs", num(tabs * 2.0, 0)),
-                    format!("{} mg/tab", s(avail_mg)),
+                    format!("{} mg/tab", avail_mg_text),
                     frac_text,
-                    format!("{} mg ÷ {} mg/tab = {} Tabs", s(d), s(avail_mg), n2(tabs)),
+                    format!("{} mg ÷ {} mg/tab = {} Tabs", s(d), avail_mg_text, n2(tabs)),
                 ],
             )
         })

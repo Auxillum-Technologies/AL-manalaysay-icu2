@@ -16,12 +16,13 @@
 // The app must show that page (not the website page) after the scenario steps. So the
 // expected app result still comes from the website code, never from the Rust code.
 //
+// A weight or a dose of 0 or less (POSITIVE_FIELDS) is not an app rule: the website shows
+// the same message and no result, so the app page is the website page.
+//
 // More app rules make an "app" record when they change the page:
-// - A weight or a dose of 0 or less (POSITIVE_FIELDS) shows a message and no result
-//   (review finding F12). The app page is the website page with that field left empty;
-//   the parity test leaves out the message line.
-// - A negative value in any other number field ("-0" included) shows a message and no
-//   result (Android 0.1 review finding F1), with the same app page rule.
+// - A negative value in any number field other than POSITIVE_FIELDS ("-0" included) shows
+//   a message and no result (Android 0.1 review finding F1). The app page is the website
+//   page with that field left empty; the parity test leaves out the message line.
 // - A heparin mode change clears the dose (Android 0.1 review finding F6). The app page is
 //   the website page with the dose field cleared after each mode change.
 // - A suite can give a scenario `appEdits`, a list of functions `edit(page, oracle, steps)`,
@@ -90,20 +91,14 @@ function record(scenario, o) {
 
 const POSITIVE_FIELDS = new Set(['calcWeight', 'basicWeight', 'calcDose', 'fentanylDose', 'basicPrescribedDose',
   'basicDosePerKg', 'basicTotalGivenDose']);
-const NOT_POSITIVE_REASON = 'review finding F12: a weight or a dose of 0 or less shows a message and no result';
 const NEGATIVE_REASON = 'Android 0.1 review finding F1: a negative value shows a message and no result';
 const HEPARIN_REASON = 'Android 0.1 review finding F6: a heparin mode change clears the dose';
 
-// The steps with each weight or dose of 0 or less typed as an empty field.
-function withoutNotPositive(steps) {
-  return steps.map(st => (st[0] === 'set' && POSITIVE_FIELDS.has(st[1]) && parseFloat(st[2]) <= 0
-    ? ['set', st[1], ''] : st));
-}
-
-// The steps with each other negative number ("-0" included) typed as an empty field.
+// The steps with each negative number ("-0" included) outside POSITIVE_FIELDS typed as an
+// empty field.
 function withoutNegative(steps) {
   return steps.map(st => {
-    if (st[0] !== 'set') return st;
+    if (st[0] !== 'set' || POSITIVE_FIELDS.has(st[1])) return st;
     const v = parseFloat(st[2]);
     return v < 0 || Object.is(v, -0) ? ['set', st[1], ''] : st;
   });
@@ -137,8 +132,7 @@ function play(scenario) {
     reasons.push(scenario.appDiffers.reason);
     appSteps = scenario.appDiffers.steps;
   }
-  for (const [rule, reason] of [[withoutNotPositive, NOT_POSITIVE_REASON], [withoutNegative, NEGATIVE_REASON],
-    [withHeparinDoseCleared, HEPARIN_REASON]]) {
+  for (const [rule, reason] of [[withoutNegative, NEGATIVE_REASON], [withHeparinDoseCleared, HEPARIN_REASON]]) {
     const next = rule(appSteps);
     if (JSON.stringify(next) !== JSON.stringify(appSteps)) {
       reasons.push(reason);
@@ -177,4 +171,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { rng, play, withoutNotPositive, withoutNegative };
+module.exports = { rng, play, withoutNegative };
