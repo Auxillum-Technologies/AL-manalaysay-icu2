@@ -18,7 +18,7 @@
 use icudrip_core::data::DRUGS;
 use icudrip_core::session::Session;
 use icudrip_core::table::{dosing_table, export_rows};
-use icudrip_core::view::page_lines;
+use icudrip_core::view::{page_lines, Block};
 
 /// The F19 message for a potassium value at or above normal.
 const K_NOT_LOW: &str =
@@ -438,11 +438,10 @@ fn f20_a_table_with_values_that_are_not_finite_has_no_rows() {
         "dopamine",
         &[Set("calcWeight", "1e308"), Set("calcDose", "5")],
     );
-    if let Some(t) = dosing_table(&s) {
-        assert!(t.rows.is_empty(), "{:?}", t.rows.first());
-        assert!(export_rows(&t).is_empty());
-        assert!(t.message.is_some());
-    }
+    let t = dosing_table(&s).expect("a table");
+    assert!(t.rows.is_empty(), "{:?}", t.rows.first());
+    assert!(export_rows(&t).is_empty());
+    assert!(t.message.is_some());
     // 1e308 mg/kg x 120 kg is not finite.
     let s = play("weightDoseBasic", &[Set("basicDosePerKg", "1e308")]);
     let t = dosing_table(&s).expect("a table");
@@ -503,4 +502,107 @@ fn f20_a_number_replaces_the_message() {
     assert!(!has(&l, NOT_A_NUMBER));
     // 5 x 70 x 60 / 800 = 26.25 mL/hr.
     assert_eq!(after(&l, "Flow Rate"), Some("26.25"));
+}
+
+#[test]
+fn f20_a_finite_result_from_a_value_that_is_not_finite_does_not_show() {
+    // Fresh review finding: 1e308 mg in 50 mL gives an infinite concentration, and the flow
+    // rate 5 x 70 x 60 / Infinity is 0. A result of 0 mL/hr from that concentration is wrong.
+    let l = lines(&play(
+        "customDrip",
+        &[
+            Set("customDrugAmount", "1e308"),
+            Set("customTotalVol", "50"),
+            Set("calcWeight", "70"),
+            Set("calcDose", "5"),
+        ],
+    ));
+    assert!(has(&l, TOO_LARGE), "no message\n{l:?}");
+    assert!(!has(&l, "Calculated Flow Rate"), "{l:?}");
+}
+
+#[test]
+fn f20_a_result_that_is_not_a_number_shows_a_message() {
+    // Fresh review finding: weight 1e308 and rate 1e308 give Infinity / Infinity, which is
+    // not a number. The website writes it as "—".
+    let s = play(
+        "dopamine",
+        &[
+            Call("setCalcMode", "rateToDose"),
+            Set("calcWeight", "1e308"),
+            Set("calcRate", "1e308"),
+        ],
+    );
+    let page = s.page();
+    let l = page_lines(&page);
+    assert!(has(&l, TOO_LARGE), "no message\n{l:?}");
+    assert!(!l.iter().any(|x| x.contains('—')), "{l:?}");
+    assert!(
+        !page
+            .iter()
+            .any(|b| matches!(b, Block::Button { action, .. } if action.name == "openDosingTable")),
+        "the table button shows\n{l:?}"
+    );
+}
+
+#[test]
+fn f20_an_action_drops_the_message_for_text_that_is_not_a_number() {
+    // Fresh review finding: the app shows the stored value of each field after an action
+    // (a unit or a preset), so text that is not a number is gone from the screen. The
+    // message must go too.
+    for (drug, steps) in [
+        (
+            "customDrip",
+            vec![
+                Set("calcWeight", "abc"),
+                Call("setBasicInput", "customDoseUnit=mcg/kg/hr"),
+            ],
+        ),
+        (
+            "weightDoseBasic",
+            vec![
+                Set("basicDosePerKg", "abc"),
+                Call("setBasicInput", "basicWeight=20"),
+            ],
+        ),
+    ] {
+        let s = play(drug, &steps);
+        let l = lines(&s);
+        assert!(!has(&l, NOT_A_NUMBER), "{drug}: {l:?}");
+    }
+}
+
+#[test]
+fn f18_parity_still_checks_a_custom_drip_result_for_each_drug_unit() {
+    // Fresh review finding: the suite typed the drug amount before the unit, so the F18 rule
+    // cleared it and no fixture checked a Custom Drip result for mcg, g, or units.
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/custom_drip.jsonl"
+    );
+    let text = std::fs::read_to_string(path).expect("custom_drip.jsonl");
+    for unit in ["mg", "mcg", "g", "units"] {
+        let checked = text.lines().any(|line| {
+            let sc: serde_json::Value = serde_json::from_str(line).expect("json");
+            let sets_unit = sc["steps"].as_array().is_some_and(|steps| {
+                steps
+                    .iter()
+                    .any(|st| st[0] == "set" && st[1] == "customDrugUnit" && st[2] == unit)
+            });
+            let app = if sc["app"].is_object() {
+                &sc["app"]
+            } else {
+                &sc
+            };
+            sets_unit
+                && app["lines"].as_array().is_some_and(|l| {
+                    l.iter()
+                        .any(|x| x == "Calculated Flow Rate" || x == "Delivered Dose")
+                })
+        });
+        assert!(
+            checked,
+            "no Custom Drip result is checked for drug unit {unit}"
+        );
+    }
 }

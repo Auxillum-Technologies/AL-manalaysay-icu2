@@ -54,10 +54,12 @@ exports.scenarios = ({ rng }) => {
   add('custom open reverse', [open, reverse], true);
 
   // Every drug unit with every dose unit, in both modes: the units check, the weight
-  // group, and both results.
+  // group, and both results. Each unit is picked before its number: the app clears a number
+  // when its unit changes (Android review 2 finding F18), so a unit after the number would
+  // leave no result to compare.
   for (const u of DRUG_UNITS) {
     for (const d of DOSE_UNITS) {
-      const base = [open, ['set', 'customDrugAmount', '200'], ['set', 'customDrugUnit', u],
+      const base = [open, ['set', 'customDrugUnit', u], ['set', 'customDrugAmount', '200'],
         ['set', 'customTotalVol', '250'], ['set', 'customDoseUnit', d], ['set', 'calcWeight', '70']];
       add(`custom ${u} ${d} dose`, [...base, ['set', 'calcDose', '5']]);
       add(`custom ${u} ${d} rate`, [...base, reverse, ['set', 'calcRate', '12.5']]);
@@ -72,7 +74,7 @@ exports.scenarios = ({ rng }) => {
     ['set', 'calcWeight', '0'], ['set', 'calcDose', '5']]);
   add('custom no weight not needed', [open, ['set', 'customDrugAmount', '400'], ['set', 'customTotalVol', '250'],
     ['set', 'customDoseUnit', 'mcg/min'], ['set', 'calcDose', '5']]);
-  add('custom mismatch before dose', [open, ['set', 'customDrugAmount', '25000'], ['set', 'customDrugUnit', 'units'],
+  add('custom mismatch before dose', [open, ['set', 'customDrugUnit', 'units'], ['set', 'customDrugAmount', '25000'],
     ['set', 'customTotalVol', '500']]);
 
   // The weight warning above 300 kg and the weight and dose messages, with a mixture and a
@@ -93,8 +95,8 @@ exports.scenarios = ({ rng }) => {
   // other inputs are typed again.
   const away = ['call', 'openCalculator', 'fentanyl'];
   const typed = {
-    customDrugAmount: ['set', 'customDrugAmount', '200'],
     customDrugUnit: ['set', 'customDrugUnit', 'mcg'],
+    customDrugAmount: ['set', 'customDrugAmount', '200'],
     customTotalVol: ['set', 'customTotalVol', '250'],
     customDoseUnit: ['set', 'customDoseUnit', 'mcg/min'],
   };
@@ -114,6 +116,20 @@ exports.scenarios = ({ rng }) => {
     });
   }
 
+  // A unit change after its number (Android review 2 finding F18). The app clears the
+  // number in that unit; the website keeps it, so 5 mcg/kg/min becomes 5 mg/kg/min. The flow
+  // rate in the reverse mode is in mL/hr, so a dose unit change keeps it.
+  const filled = [open, ['set', 'customDrugAmount', '200'], ['set', 'customTotalVol', '50'],
+    ['set', 'calcWeight', '70']];
+  add('custom dose unit change after the dose', [...filled, ['set', 'calcDose', '5'],
+    ['set', 'customDoseUnit', 'mg/kg/min']]);
+  add('custom drug unit change after the amount', [...filled, ['set', 'calcDose', '5'],
+    ['set', 'customDrugUnit', 'mcg']]);
+  add('custom same dose unit keeps the dose', [...filled, ['set', 'calcDose', '5'],
+    ['set', 'customDoseUnit', 'mcg/kg/min']]);
+  add('custom dose unit change keeps the rate', [...filled, reverse, ['set', 'calcRate', '5.25'],
+    ['set', 'customDoseUnit', 'mg/kg/min']]);
+
   // Random inputs with edge values.
   const amounts = ['', '0', '1', '2.5', '200', '400', '25000', '0.25', '-3'];
   const vols = ['', '0', '50', '100', '250', '500', '33.3', '-1'];
@@ -123,8 +139,11 @@ exports.scenarios = ({ rng }) => {
     const unit = r.pick(DRUG_UNITS);
     const steps = [open];
     if (r.chance(0.4)) steps.push(reverse);
-    steps.push(['set', 'customDrugAmount', r.pick(amounts)]);
+    // The unit goes before the amount (see the unit matrix above). The random draws keep
+    // their order, so each scenario keeps its values.
+    const amount = r.pick(amounts);
     if (r.chance(0.8)) steps.push(['set', 'customDrugUnit', unit]);
+    steps.push(['set', 'customDrugAmount', amount]);
     steps.push(['set', 'customTotalVol', r.pick(vols)]);
     if (r.chance(0.8)) {
       const matching = DOSE_UNITS.filter(d => (unit === 'units') === d.startsWith('units'));

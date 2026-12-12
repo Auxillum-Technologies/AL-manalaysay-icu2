@@ -280,6 +280,14 @@ impl Session {
     /// Runs a website action, for example `("setVolume", "100cc")`. Returns false for an
     /// unknown action.
     pub fn act(&mut self, name: &str, arg: &str) -> bool {
+        // The app shows the stored value of each field after an action, other than the
+        // formula toggle (app/src/lib.rs), so the typed text of each field is that value
+        // again. A message for text that is not a number then goes too.
+        if name != "toggleFormulaBreakdown" {
+            for f in self.fields.values_mut() {
+                f.text = f.value.clone();
+            }
+        }
         match name {
             "openCalculator" => return self.open(arg),
             "setCalcMode" => {

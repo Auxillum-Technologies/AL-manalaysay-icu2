@@ -111,9 +111,12 @@ fn is_not_a_number(text: &str) -> bool {
 
 /// `true` when `line` shows a number that is not finite. Every number on a page goes through
 /// the JavaScript number formatting, which writes such a number as "Infinity" or "NaN".
+/// `formatNumber` writes NaN as "—" ([`js::format_number`]); no other text has that dash.
 pub fn shows_non_finite(line: &str) -> bool {
-    line.split(|c: char| !c.is_alphanumeric())
-        .any(|word| word == "Infinity" || word == "NaN")
+    line.contains('—')
+        || line
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "Infinity" || word == "NaN")
 }
 
 /// `true` for a partial zero: text of only "0" and at most one ".", with at least one
@@ -216,10 +219,12 @@ pub fn add_field_messages(blocks: Vec<Block>, session: &Session) -> Vec<Block> {
     out
 }
 
-/// Removes each result block that shows a number that is not finite, together with the
-/// result buttons (the formula steps and the dosing table), and puts [`NOT_FINITE_TEXT`] in
-/// place of the first removed block. The input blocks stay. A page without such a number
-/// does not change.
+/// When a block shows a number that is not finite, removes that block, every result block
+/// (result cards, range bars, rows, formula steps, tables, and cards), and the result
+/// buttons (the formula steps and the dosing table), and puts [`NOT_FINITE_TEXT`] in place
+/// of the first block that shows such a number. A result that looks finite can come from a
+/// value that is not: 5 mcg/kg/min at an infinite concentration gives 0 mL/hr. The input
+/// blocks and the notices stay. A page without such a number does not change.
 pub fn refuse_non_finite(blocks: Vec<Block>) -> Vec<Block> {
     let is_input = |b: &Block| {
         matches!(
@@ -231,9 +236,17 @@ pub fn refuse_non_finite(blocks: Vec<Block>) -> Vec<Block> {
     if !blocks.iter().any(bad) {
         return blocks;
     }
-    let is_result_button = |b: &Block| {
-        matches!(b, Block::Button { action, .. }
-            if action.name == "toggleFormulaBreakdown" || action.name == "openDosingTable")
+    let is_result = |b: &Block| match b {
+        Block::Button { action, .. } => {
+            action.name == "toggleFormulaBreakdown" || action.name == "openDosingTable"
+        }
+        Block::Result(_)
+        | Block::RangeBar { .. }
+        | Block::Rows { .. }
+        | Block::Formula { .. }
+        | Block::Table { .. }
+        | Block::Card { .. } => true,
+        _ => false,
     };
     let mut out = Vec::with_capacity(blocks.len());
     let mut noted = false;
@@ -243,7 +256,7 @@ pub fn refuse_non_finite(blocks: Vec<Block>) -> Vec<Block> {
                 out.push(Block::notice(Tone::Danger, NOT_FINITE_TEXT));
                 noted = true;
             }
-        } else if !is_result_button(&b) {
+        } else if !is_result(&b) {
             out.push(b);
         }
     }

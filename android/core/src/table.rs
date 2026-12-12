@@ -736,8 +736,10 @@ fn drop_rate(session: &Session, drug: &'static Drug) -> Result<DosingTable, Stri
 fn weight_dose(session: &Session, drug: &'static Drug) -> Result<DosingTable, String> {
     let units = &session.state.basic_units;
     // "Dose/kg -> Total Dose" has the dose per kg field. "Total Dose -> Dose/kg" has the total
-    // given dose and the weight, so the table uses the dose per kg that the result shows
-    // (Android review 2 finding F16).
+    // given dose and the weight, so the table uses the calculated dose per kg, total / weight
+    // (Android review 2 finding F16). The rows use the exact value, and the text shows it
+    // with up to 4 decimals, so that the proof line agrees with the row total. The page
+    // shows the same value with 2 decimals.
     let (dose_per_kg, dose_text, unit) = if session.state.calc_mode == CalcMode::DoseToRate {
         let [dose_per_kg] = needed(session, [("basicDosePerKg", "the dose per kilogram")])?;
         let unit = basic_unit(session, "basicDosePerKgUnit", &units.dose_per_kg);

@@ -39,7 +39,11 @@ function appLabNotLow(page, o, steps) {
     if (st[0] === 'set' && st[1] === 'calcLabValue') lab = st[2];
   }
   const drug = o.app.DRUGS[key];
-  if (!drug || drug.normalValue === undefined || !(parseFloat(lab) >= drug.normalValue)) return null;
+  // A browser number input keeps only a valid number ("5 mg" or "+5" is empty), so the
+  // lab value is read as one.
+  const text = lab.trim();
+  const value = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(text) ? Number(text) : NaN;
+  if (!drug || drug.normalValue === undefined || !Number.isFinite(value) || !(value >= drug.normalValue)) return null;
   const isK = drug.formulaType === 'electrolyteDeficit';
   const ion = isK ? 'K⁺' : 'Na⁺';
   const lines = page.lines;
