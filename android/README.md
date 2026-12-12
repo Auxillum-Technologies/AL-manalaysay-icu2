@@ -135,7 +135,7 @@ The adb server uses port 5137, so it does not touch another adb server on the co
 The app shows the same results as the website, with these deliberate differences.
 The ADR (`docs/adr/0001-android-app-in-rust-with-slint.md`) has the same list.
 Each difference that changes a page has an "app" record in the parity fixtures or a core test, and the test fails if the app goes back to the website behavior.
-The tests for the Android 0.1 review findings are in `android/core/tests/review_findings.rs` and `android/app/src/export.rs`.
+The tests for the Android 0.1 review findings are in `android/core/tests/review_findings.rs`, `android/app/src/export.rs`, and `android/app/src/lib.rs`.
 
 - Volumes use mL, never cc.
   A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".

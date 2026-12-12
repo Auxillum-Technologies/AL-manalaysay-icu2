@@ -445,7 +445,9 @@ mod about_tests {
         ui.on_open_tool(move |tool| w.unwrap().set_screen(tool));
         ui.show().unwrap();
 
-        let about = ElementHandle::find_by_accessible_label(&ui, "About").next().unwrap();
+        let about = ElementHandle::find_by_accessible_label(&ui, "About")
+            .next()
+            .unwrap();
         about.invoke_accessible_default_action();
         assert_eq!(ui.get_screen(), "about");
 
@@ -457,10 +459,20 @@ mod about_tests {
             .filter_map(|e| e.accessible_label())
             .map(|l| l.to_string())
             .collect();
-        assert!(shown.iter().any(|l| l.starts_with("A bedside calculator")), "{shown:?}");
-        assert!(!shown.iter().any(|l| l.contains("same results as the website")), "{shown:?}");
         assert!(
-            shown.iter().any(|l| l.contains("Some results differ from the website on purpose")),
+            shown.iter().any(|l| l.starts_with("A bedside calculator")),
+            "{shown:?}"
+        );
+        assert!(
+            !shown
+                .iter()
+                .any(|l| l.contains("same results as the website")),
+            "{shown:?}"
+        );
+        assert!(
+            shown
+                .iter()
+                .any(|l| l.contains("Some results differ from the website on purpose")),
             "{shown:?}"
         );
     }
