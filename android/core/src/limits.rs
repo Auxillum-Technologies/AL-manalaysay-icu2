@@ -91,7 +91,7 @@ pub fn is_app_only_line(line: &str) -> bool {
     line == NEGATIVE_TEXT
 }
 
-/// Puts the app-only messages after the fields of `session`: the weight warning after each
+/// Puts the field messages after the fields of `session`: the weight warning after each
 /// patient weight field (a field in kg), and the message for a value that [`refused`]
 /// names. `blocks` is the page of [`Session::accepted`], so each field shows the text of
 /// `session` again.
