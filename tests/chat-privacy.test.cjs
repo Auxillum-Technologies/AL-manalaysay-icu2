@@ -123,10 +123,31 @@ test('the page loads every Inter weight from 300 to 900 from its own files', asy
 
 // MDN (Web Speech API, "Speech recognition"): depending on the browser, the audio can go to a server-based recognition service.
 // So when the chat offers dictation, the privacy policy must say that the audio can leave the device.
-test('the privacy policy discloses voice dictation when the chat offers it', () => {
-  const chat = fs.readFileSync(path.join(root, 'chatbot.js'), 'utf8');
-  if (!/SpeechRecognition/.test(chat)) return;
-  const policy = fs.readFileSync(path.join(root, 'privacy-policy.html'), 'utf8').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+test('the privacy policy discloses voice dictation when the chat shows the dictation button', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  const mic = await site.evaluate(`(() => {
+    const el = document.getElementById('chatbotMic');
+    const box = el && el.getBoundingClientRect();
+    return {
+      api: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+      shown: Boolean(el && !el.hidden && getComputedStyle(el).display !== 'none' && box.width > 0 && box.height > 0)
+    };
+  })()`);
+  if (!mic.api) return t.skip('this Chrome has no Web Speech API, so the chat cannot offer dictation');
+  assert.equal(mic.shown, true, 'Chrome has the Web Speech API, so the chat must show the dictation button');
+  const policy = await site.evaluate(`new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:800px;border:0';
+    frame.onload = () => {
+      const text = frame.contentDocument.body.innerText.replace(/\\s+/g, ' ');
+      frame.remove();
+      resolve(text);
+    };
+    frame.onerror = reject;
+    frame.src = '/privacy-policy.html';
+    document.body.appendChild(frame);
+  })`);
   assert.match(policy, /speech recognition/i);
   assert.match(policy, /online speech service/i);
   assert.match(policy, /audio of your dictation/i);
