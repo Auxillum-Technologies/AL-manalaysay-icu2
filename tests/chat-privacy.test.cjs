@@ -120,3 +120,14 @@ test('the page loads every Inter weight from 300 to 900 from its own files', asy
     assert.equal(check, true, `Inter ${w} is not ready`);
   }
 });
+
+// MDN (Web Speech API, "Speech recognition"): depending on the browser, the audio can go to a server-based recognition service.
+// So when the chat offers dictation, the privacy policy must say that the audio can leave the device.
+test('the privacy policy discloses voice dictation when the chat offers it', () => {
+  const chat = fs.readFileSync(path.join(root, 'chatbot.js'), 'utf8');
+  if (!/SpeechRecognition/.test(chat)) return;
+  const policy = fs.readFileSync(path.join(root, 'privacy-policy.html'), 'utf8').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(policy, /speech recognition/i);
+  assert.match(policy, /online speech service/i);
+  assert.match(policy, /audio of your dictation/i);
+});
