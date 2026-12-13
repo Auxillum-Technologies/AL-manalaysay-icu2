@@ -43,22 +43,25 @@ const RATE_WINDOW_MS = 10 * 60 * 1000;
 const rateHits = new Map();
 let cachedSystemPrompt = null;
 
+let lineQuestion;
 function loadKnowledgeBase() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'chatbot.js'), 'utf8');
   const sandbox = { document: { addEventListener() {} } };
   vm.runInNewContext(src + '\n;this.__kb = PHARMACY_KB;', sandbox);
+  lineQuestion = sandbox.lineQuestion;
   return sandbox.__kb;
 }
 
 function buildSystemPrompt() {
   if (cachedSystemPrompt) return cachedSystemPrompt;
   const kb = loadKnowledgeBase();
+  delete kb.ySiteMatrix;
   cachedSystemPrompt = `You are the ICU Critical Care Pharmacy Assistant inside the ICU Drip Calculator web app (icudrip.com).
 Your users are ICU nurses and clinicians reading on a phone at the bedside.
 
 Rules:
 1. Answer only critical care pharmacology, IV drip and dose calculations, Y-site compatibility, ICU practice guidelines, and closely related bedside nursing questions. Politely decline other topics in one sentence.
-2. Prefer the app's reference data below when it covers the question, because it matches the app's calculators. When you go beyond it, use current major guidelines (Surviving Sepsis, SCCM PADIS, AHA ACLS, KDIGO) and say so.
+2. Use only supplied records. Ask one focused clarification if unclear. If evidence is missing say so. Never infer compatibility or recommend sharing a line.
 3. Be concise. Lead with the answer. Use short headings, bullet points, and **bold** for doses. Use a small Markdown table only when it is clearer than bullets.
 4. For any calculation, show each step with units, then the final value. Recheck the arithmetic before you answer. Always state units explicitly (mcg vs mg, per kg per min vs per min, mL/hr vs gtt/min).
 5. Never invent Y-site compatibility results. If you do not have reliable data, say so and advise a separate line or a pharmacist check.
@@ -111,6 +114,37 @@ async function readJsonBody(req) {
 }
 
 // Returns a clean message list or null when the input is not usable.
+// Exact lookup only. Never drop qualifiers, additional drugs or negations.
+let bedsideIndex;
+function bedsideAnswer(question) {
+  const normalize = s => s.toLowerCase().trim().replace(/[?.!]+$/, '').replace(/\s+/g, ' ');
+  if (!bedsideIndex) {
+    const index = new Map();
+    const files = [
+      'iv-line-management', 'drug-dilution', 'drug-stability',
+      'extravasation-management', 'antidotes-reversal', 'renal-dose-adjustment',
+      'dialysis-drug-clearance', 'drug-interactions', 'nursing-monitoring'
+    ];
+    for (const name of files) {
+      const file = path.join(__dirname, '..', 'reference', name + '.md');
+      const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+      for (const row of rows) {
+        if (!/^\|ICU\d+\|/.test(row)) continue;
+        const [, id, en, tl, short, answer, citation] = row.split('|');
+        if (!answer || !citation) continue;
+        const reply = answer + '\n\n**Reference** · ' + citation +
+          '\n\nICU2 ' + id + ' · Historical book summary. Verify against current local guidance.';
+        for (const q of [en, tl, short, 'Can you check ' + short, 'Pa-check ng ' + short]) {
+          const key = normalize(q);
+          index.set(key, index.has(key) ? null : reply);
+        }
+      }
+    }
+    bedsideIndex = index;
+  }
+  return bedsideIndex.get(normalize(question)) || null;
+}
+
 function sanitizeMessages(input) {
   if (!Array.isArray(input)) return null;
   const clean = [];
@@ -248,7 +282,10 @@ async function handler(req, res) {
   if (!messages) return sendJson(res, 400, { error: 'Invalid chat request' });
 
   // Reference first: a basic medication question is answered from the guide, with no Jev call and no model call.
-  const reference = answerBasicInquiry(messages[messages.length - 1].content);
+  if (!lineQuestion) loadKnowledgeBase();
+  const line = lineQuestion(messages.at(-1).content, messages.slice(0,-1));
+  if (line) return sendPlainText(res, line);
+  const reference = bedsideAnswer(messages.at(-1).content) || answerBasicInquiry(messages.at(-1).content);
   if (reference) {
     res.setHeader('X-ICU-Source', 'guide-v2');
     return sendPlainText(res, reference);

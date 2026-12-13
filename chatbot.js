@@ -253,7 +253,7 @@ function pharmacyReferences(answer, online) {
     } else if (own(PHARMACY_KB.guidelines, id)) {
       lines.push('App guideline summary · ' + escapeChatHtml(PHARMACY_KB.guidelines[id].split('\n')[0].replace(/^#+ */, '')));
     } else if (id === 'ysite' || id === 'amioLasix') {
-      lines.push('App guide · IV line compatibility');
+      lines.push('NotebookLM · IV Y-site search, 13 Dec 2026');
       if (id === 'amioLasix') lines.push('<a style="color:inherit;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="https://www.dailymed.nlm.nih.gov/dailymed/getFile.cfm?setid=3a53668c-adda-44c2-a743-e79e467437e3#page=5">DailyMed · Amiodarone, Table 3 · Y-site precipitation in D5W at amiodarone 6 mg/mL and furosemide 10 mg/mL</a>');
     }
   }
@@ -719,6 +719,1019 @@ function generateOptionsMenu(userQuery) {
 }
 
 // ── NLP Query Matcher ──
+const lineDrugs = ["Heparin", "Dopamine", "Dobutamine", "Norepinephrine", "Epinephrine", "Vasopressin", "Isosorbide dinitrate", "Nitroglycerin", "Nicardipine", "Amiodarone", "Esmolol", "Dexmedetomidine", "Streptokinase", "Lidocaine", "Magnesium sulfate", "Potassium chloride", "3% sodium chloride", "Sodium bicarbonate", "Propofol", "Fentanyl", "Midazolam", "Ketamine", "Milrinone", "Sodium nitroprusside", "Phenylephrine", "Labetalol", "Rocuronium", "Sugammadex", "Furosemide", "Acetylcysteine", "Calcium gluconate", "Regular insulin"];
+const lineEvidence = {
+  "1-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Dopamine p. 450 (C)"
+  ],
+  "2-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Dobutamine p. 438 (C)"
+  ],
+  "3-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C)"
+  ],
+  "4-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Epinephrine (C)"
+  ],
+  "5-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C)"
+  ],
+  "7-9": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "9-10": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Esmolol (C)"
+  ],
+  "9-11": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C)"
+  ],
+  "9-13": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Lidocaine (C)"
+  ],
+  "9-15": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C)"
+  ],
+  "9-19": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Fentanyl (C)"
+  ],
+  "9-20": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Midazolam (C)"
+  ],
+  "9-22": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Milrinone p. 830 (C)"
+  ],
+  "9-24": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C)"
+  ],
+  "9-25": [
+    "Reported compatible",
+    "Amiodarone p. 147 (C) · Labetalol (C)"
+  ],
+  "2-30": [
+    "Reported compatible",
+    "Calcium gluconate (C) · Dobutamine p. 438 (C)"
+  ],
+  "4-30": [
+    "Reported compatible",
+    "Calcium gluconate (C) · Epinephrine (C)"
+  ],
+  "9-30": [
+    "Conflict",
+    "Calcium gluconate (C) · ICU Drug Study Review (secondary only) (I)"
+  ],
+  "11-30": [
+    "Reported compatible",
+    "Calcium gluconate (C)"
+  ],
+  "15-30": [
+    "Reported compatible",
+    "Calcium gluconate (C)"
+  ],
+  "18-30": [
+    "Reported compatible",
+    "Calcium gluconate (C)"
+  ],
+  "20-30": [
+    "Reported compatible",
+    "Calcium gluconate (C) · Midazolam (C)"
+  ],
+  "22-30": [
+    "Reported compatible",
+    "Calcium gluconate (C) · Milrinone p. 830 (C)"
+  ],
+  "25-30": [
+    "Reported compatible",
+    "Calcium gluconate (C) · Labetalol (C)"
+  ],
+  "1-2": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Dopamine p. 450 (C)"
+  ],
+  "2-3": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-4": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Epinephrine (C)"
+  ],
+  "2-5": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-7": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "2-8": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Nicardipine (C)"
+  ],
+  "2-10": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Esmolol (C)"
+  ],
+  "2-11": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-12": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-13": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Lidocaine (C)"
+  ],
+  "2-14": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Magnesium sulfate (C)"
+  ],
+  "2-15": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-18": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-19": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Fentanyl (C)"
+  ],
+  "2-22": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Milrinone p. 830 (C)"
+  ],
+  "2-24": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C)"
+  ],
+  "2-25": [
+    "Reported compatible",
+    "Dobutamine p. 438 (C) · Labetalol (C)"
+  ],
+  "0-1": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Heparin (C)"
+  ],
+  "1-3": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-4": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Epinephrine (C)"
+  ],
+  "1-5": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-7": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "1-8": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Nicardipine (C)"
+  ],
+  "1-10": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Esmolol (C)"
+  ],
+  "1-11": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-12": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-13": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Lidocaine (C)"
+  ],
+  "1-14": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Magnesium sulfate (C)"
+  ],
+  "1-15": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-18": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-19": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Fentanyl (C)"
+  ],
+  "1-20": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Midazolam (C)"
+  ],
+  "1-22": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Milrinone p. 830 (C)"
+  ],
+  "1-23": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Sodium nitroprusside (C)"
+  ],
+  "1-24": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "1-25": [
+    "Reported compatible",
+    "Dopamine p. 450 (C) · Labetalol (C)"
+  ],
+  "1-30": [
+    "Reported compatible",
+    "Dopamine p. 450 (C)"
+  ],
+  "0-4": [
+    "Reported compatible",
+    "Epinephrine (C) · Heparin (C)"
+  ],
+  "3-4": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-5": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-7": [
+    "Reported compatible",
+    "Epinephrine (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "4-8": [
+    "Reported compatible",
+    "Epinephrine (C) · Nicardipine (C)"
+  ],
+  "4-10": [
+    "Reported compatible",
+    "Epinephrine (C) · Esmolol (C)"
+  ],
+  "4-11": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-13": [
+    "Reported compatible",
+    "Epinephrine (C) · Lidocaine (C)"
+  ],
+  "4-14": [
+    "Reported compatible",
+    "Epinephrine (C) · Magnesium sulfate (C)"
+  ],
+  "4-15": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-18": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-19": [
+    "Reported compatible",
+    "Epinephrine (C) · Fentanyl (C)"
+  ],
+  "4-20": [
+    "Reported compatible",
+    "Epinephrine (C) · Midazolam (C)"
+  ],
+  "4-22": [
+    "Reported compatible",
+    "Epinephrine (C) · Milrinone p. 830 (C)"
+  ],
+  "4-23": [
+    "Reported compatible",
+    "Epinephrine (C) · Sodium nitroprusside (C)"
+  ],
+  "4-24": [
+    "Reported compatible",
+    "Epinephrine (C)"
+  ],
+  "4-25": [
+    "Reported compatible",
+    "Epinephrine (C) · Labetalol (C)"
+  ],
+  "4-28": [
+    "Reported compatible",
+    "Epinephrine (C) · Furosemide p. 589 (C)"
+  ],
+  "0-10": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "3-10": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "5-10": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "7-10": [
+    "Reported compatible",
+    "Esmolol (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "8-10": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-11": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-13": [
+    "Reported compatible",
+    "Esmolol (C) · Lidocaine (C)"
+  ],
+  "10-14": [
+    "Reported compatible",
+    "Esmolol (C) · Magnesium sulfate (C)"
+  ],
+  "10-15": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-17": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-18": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-19": [
+    "Reported compatible",
+    "Esmolol (C) · Fentanyl (C)"
+  ],
+  "10-20": [
+    "Reported compatible",
+    "Esmolol (C) · Midazolam (C)"
+  ],
+  "10-23": [
+    "Reported compatible",
+    "Esmolol (C) · Sodium nitroprusside (C)"
+  ],
+  "10-24": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "10-25": [
+    "Reported compatible",
+    "Esmolol (C) · Labetalol (C)"
+  ],
+  "10-30": [
+    "Reported compatible",
+    "Esmolol (C)"
+  ],
+  "0-19": [
+    "Reported compatible",
+    "Fentanyl (C) · Heparin (C)"
+  ],
+  "3-19": [
+    "Reported compatible",
+    "Fentanyl (C)"
+  ],
+  "7-19": [
+    "Reported compatible",
+    "Fentanyl (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "8-19": [
+    "Reported compatible",
+    "Fentanyl (C) · Nicardipine (C)"
+  ],
+  "15-19": [
+    "Reported compatible",
+    "Fentanyl (C)"
+  ],
+  "18-19": [
+    "Reported compatible",
+    "Fentanyl (C)"
+  ],
+  "19-20": [
+    "Reported compatible",
+    "Fentanyl (C) · Midazolam (C)"
+  ],
+  "19-22": [
+    "Reported compatible",
+    "Fentanyl (C) · Milrinone p. 830 (C)"
+  ],
+  "19-25": [
+    "Reported compatible",
+    "Fentanyl (C) · Labetalol (C)"
+  ],
+  "19-28": [
+    "Reported compatible",
+    "Fentanyl (C) · Furosemide p. 589 (C)"
+  ],
+  "0-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C) · Heparin (C)"
+  ],
+  "7-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "13-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C) · Lidocaine (C)"
+  ],
+  "15-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C)"
+  ],
+  "17-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C)"
+  ],
+  "18-28": [
+    "Conflict",
+    "Furosemide p. 589 (C) · ICU Drug Study Review (secondary only) (I)"
+  ],
+  "23-28": [
+    "Reported compatible",
+    "Furosemide p. 589 (C) · Sodium nitroprusside (C)"
+  ],
+  "28-30": [
+    "Reported compatible",
+    "Furosemide p. 589 (C)"
+  ],
+  "0-3": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-5": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-7": [
+    "Reported compatible",
+    "Heparin (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "0-14": [
+    "Reported compatible",
+    "Heparin (C) · Magnesium sulfate (C)"
+  ],
+  "0-15": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-17": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-18": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-20": [
+    "Reported compatible",
+    "Heparin (C) · Midazolam (C)"
+  ],
+  "0-22": [
+    "Reported compatible",
+    "Heparin (C) · Milrinone p. 830 (C)"
+  ],
+  "0-23": [
+    "Reported compatible",
+    "Heparin (C) · Sodium nitroprusside (C)"
+  ],
+  "0-24": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "0-30": [
+    "Reported compatible",
+    "Heparin (C)"
+  ],
+  "3-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "5-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "7-25": [
+    "Reported compatible",
+    "Labetalol (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "8-25": [
+    "Reported compatible",
+    "Labetalol (C) · Nicardipine (C)"
+  ],
+  "13-25": [
+    "Reported compatible",
+    "Labetalol (C) · Lidocaine (C)"
+  ],
+  "14-25": [
+    "Reported compatible",
+    "Labetalol (C) · Magnesium sulfate (C)"
+  ],
+  "15-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "17-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "18-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "20-25": [
+    "Reported compatible",
+    "Labetalol (C) · Midazolam (C)"
+  ],
+  "22-25": [
+    "Reported compatible",
+    "Labetalol (C) · Milrinone p. 830 (C)"
+  ],
+  "23-25": [
+    "Reported compatible",
+    "Labetalol (C) · Sodium nitroprusside (C)"
+  ],
+  "24-25": [
+    "Reported compatible",
+    "Labetalol (C)"
+  ],
+  "0-13": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "3-13": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "5-13": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "7-13": [
+    "Reported compatible",
+    "Lidocaine (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "8-13": [
+    "Reported compatible",
+    "Lidocaine (C) · Nicardipine (C)"
+  ],
+  "11-13": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "12-13": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-14": [
+    "Reported compatible",
+    "Lidocaine (C) · Magnesium sulfate (C)"
+  ],
+  "13-15": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-17": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-18": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-19": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-20": [
+    "Reported compatible",
+    "Lidocaine (C) · Midazolam (C)"
+  ],
+  "13-23": [
+    "Reported compatible",
+    "Lidocaine (C) · Sodium nitroprusside (C)"
+  ],
+  "13-24": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "13-30": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "3-14": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "5-14": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "7-14": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "8-14": [
+    "Reported compatible",
+    "Magnesium sulfate (C) · Nicardipine (C)"
+  ],
+  "11-14": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-15": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-17": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-18": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-19": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-20": [
+    "Reported compatible",
+    "Magnesium sulfate (C) · Midazolam (C)"
+  ],
+  "14-22": [
+    "Reported compatible",
+    "Magnesium sulfate (C) · Milrinone p. 830 (C)"
+  ],
+  "14-23": [
+    "Reported compatible",
+    "Magnesium sulfate (C) · Sodium nitroprusside (C)"
+  ],
+  "14-24": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "14-30": [
+    "Reported compatible",
+    "Magnesium sulfate (C)"
+  ],
+  "3-20": [
+    "Reported compatible",
+    "Midazolam (C)"
+  ],
+  "7-20": [
+    "Reported compatible",
+    "Midazolam (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "8-20": [
+    "Reported compatible",
+    "Midazolam (C) · Nicardipine (C)"
+  ],
+  "15-20": [
+    "Reported compatible",
+    "Midazolam (C)"
+  ],
+  "20-22": [
+    "Reported compatible",
+    "Midazolam (C) · Milrinone p. 830 (C)"
+  ],
+  "20-23": [
+    "Reported compatible",
+    "Midazolam (C) · Sodium nitroprusside (C)"
+  ],
+  "20-24": [
+    "Reported compatible",
+    "Midazolam (C)"
+  ],
+  "3-8": [
+    "Reported compatible",
+    "Nicardipine (C)"
+  ],
+  "7-8": [
+    "Reported compatible",
+    "Nicardipine (C)"
+  ],
+  "8-15": [
+    "Reported compatible",
+    "Nicardipine (C)"
+  ],
+  "8-22": [
+    "Reported compatible",
+    "Nicardipine (C) · Milrinone p. 830 (C)"
+  ],
+  "8-23": [
+    "Reported compatible",
+    "Nicardipine (C) · Sodium nitroprusside (C)"
+  ],
+  "8-30": [
+    "Reported compatible",
+    "Nicardipine (C)"
+  ],
+  "3-7": [
+    "Reported compatible",
+    "Nitroglycerin p. 894 (C)"
+  ],
+  "7-18": [
+    "Reported compatible",
+    "Nitroglycerin p. 894 (C)"
+  ],
+  "7-23": [
+    "Reported compatible",
+    "Nitroglycerin p. 894 (C) · Sodium nitroprusside (C)"
+  ],
+  "3-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "5-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "15-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "17-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "18-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "19-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "22-23": [
+    "Reported compatible",
+    "Sodium nitroprusside (C) · Milrinone p. 830 (C)"
+  ],
+  "23-24": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "23-30": [
+    "Reported compatible",
+    "Sodium nitroprusside (C)"
+  ],
+  "22-28": [
+    "Conflict",
+    "Milrinone p. 830 (C) · Furosemide p. 589 (I)"
+  ],
+  "7-22": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "3-22": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "15-22": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "18-22": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "22-26": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "17-22": [
+    "Conflict",
+    "Milrinone p. 830 (C) · ICU Drug Study Review (secondary only) (I)"
+  ],
+  "5-22": [
+    "Reported compatible",
+    "Milrinone p. 830 (C)"
+  ],
+  "9-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Amiodarone p. 147 (C)"
+  ],
+  "2-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Dobutamine p. 438 (C)"
+  ],
+  "10-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Esmolol (C)"
+  ],
+  "0-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Heparin (C)"
+  ],
+  "14-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C)"
+  ],
+  "20-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C)"
+  ],
+  "22-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Milrinone p. 830 (C)"
+  ],
+  "7-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Nitroglycerin p. 894 (C)"
+  ],
+  "23-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C) · Sodium nitroprusside (C)"
+  ],
+  "15-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C)"
+  ],
+  "18-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C)"
+  ],
+  "17-31": [
+    "Reported compatible",
+    "Regular insulin p. 682 (C)"
+  ],
+  "28-31": [
+    "Reported compatible",
+    "Furosemide p. 589 (C)"
+  ],
+  "13-31": [
+    "Reported compatible",
+    "Lidocaine (C)"
+  ],
+  "9-28": [
+    "Reported incompatible",
+    "Amiodarone p. 147 (I)"
+  ],
+  "0-9": [
+    "Reported incompatible",
+    "Amiodarone p. 147 (I) · Heparin (I)"
+  ],
+  "9-17": [
+    "Reported incompatible",
+    "Amiodarone p. 147 (I)"
+  ],
+  "2-17": [
+    "Reported incompatible",
+    "Dobutamine p. 438 (I)"
+  ],
+  "10-28": [
+    "Reported incompatible",
+    "Esmolol (I) · Furosemide p. 589 (I)"
+  ],
+  "25-28": [
+    "Reported incompatible",
+    "Furosemide p. 589 (I) · Labetalol (I)"
+  ],
+  "20-28": [
+    "Reported incompatible",
+    "Furosemide p. 589 (I) · Midazolam (I)"
+  ],
+  "8-28": [
+    "Reported incompatible",
+    "Furosemide p. 589 (I) · Nicardipine (I)"
+  ],
+  "17-20": [
+    "Reported incompatible",
+    "Midazolam (I)"
+  ],
+  "1-31": [
+    "Reported incompatible",
+    "Regular insulin p. 682 (I) · Dopamine p. 450 (I)"
+  ],
+  "3-31": [
+    "Reported incompatible",
+    "Regular insulin p. 682 (I)"
+  ],
+  "25-31": [
+    "Reported incompatible",
+    "Labetalol (I)"
+  ],
+  "2-28": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (I)"
+  ],
+  "4-17": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (I)"
+  ],
+  "3-17": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (I)"
+  ],
+  "17-30": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (I)"
+  ],
+  "17-18": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (I)"
+  ],
+  "9-18": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "3-30": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "5-30": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "3-28": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "5-28": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "3-18": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "5-18": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "3-5": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ],
+  "5-17": [
+    "Review only",
+    "ICU Drug Study Review (secondary only) (C)"
+  ]
+};
+
+// NotebookLM extraction, 2026-12-13. See reference/ysite-*.md for limits.
+function lineQuestion(input, history = []) {
+  const normalize = s => s.toLowerCase().replace(/[-‐‑–]/g, ' ').replace(/\s+/g, ' ').trim();
+  const aliases = {
+    0:['ufh'],3:['norepi','noradrenaline','levophed','nor epinephrine'],
+    4:['epi','adrenaline'],6:['isoket'],7:['ntg'],8:['cardene'],9:['cordarone','amio'],
+    11:['precedex'],14:['mgso4'],15:['kcl','k cl','k c l'],16:['3% nacl'],
+    17:['nahco3','bicarb','bicarbonate'],18:['diprivan'],20:['versed','dormicum'],
+    23:['nitroprusside'],28:['lasix'],29:['nac'],31:['insulin regular']
+  };
+  function identify(s) {
+    const words = ' '+s.replace(/[^a-z0-9%]+/g,' ')+' ';
+    return lineDrugs.map((name,i)=>[name.toLowerCase(),...(aliases[i] || [])]
+      .some(term=>words.includes(' '+term+' ')) ? i : -1).filter(i=>i>=0);
+  }
+  const intent = /compatib|\b(?:y|why) ?(?:site|port|sight)|same (?:iv )?(?:line|port|lumen|access|tubing)|co ?infus|piggyback|\bmix|run together|infuse together|share (?:a |the )?line/;
+  let q = normalize(input);
+  const prior = history.at(-1)?.content || '';
+  if (prior.startsWith('Which potassium') && /^(yes|kcl|potassium chloride|k cl)[.!? ]*$/.test(q)) {
+    q = normalize(history.at(-2)?.content || '').replace(/\bpotassium\b/g,'potassium chloride');
+  } else if (prior.startsWith('Which other IV drug') && identify(q).length===1 && q.length<35 && !intent.test(q)) {
+    q = normalize(history.at(-2)?.content || '')+' '+q;
+  }
+  if (!intent.test(q)) return null;
+  if (/\b(bag|syringe|admixture)\b|\bmix/.test(q) && !/y ?(site|port)/.test(q))
+    return 'Do you mean separate infusions meeting at a Y-site? This lookup cannot assess mixing in one container.';
+  const ids = identify(q);
+  if (ids.length>2) return 'Three or more drugs require a dedicated review by pharmacy. Pair results cannot establish multi-drug compatibility.';
+  if (/\bpotassium\b(?! chloride)/.test(q)) return 'Which potassium product do you mean? Is it potassium chloride (KCl)?';
+  if (/\binsulin\b/.test(q) && !ids.includes(31)) return 'Which insulin product and other infusion are you asking about? Please name both.';
+  if (ids.length!==2) return ids.length ? 'Which other IV drug would share the Y-site with '+lineDrugs[ids[0]]+'?' : 'Which two IV drugs are you asking about? Please include concentrations and diluents.';
+  const key=ids.join('-'), pair=ids.map(i=>lineDrugs[i]).join(' + ');
+  const note=' Verify both products, concentrations and diluents with pharmacy before sharing a line.';
+  if (key==='9-28') return '**Incompatible under the tested conditions** — '+pair+'. Precipitation in D5W at amiodarone 6 mg/mL and furosemide 10 mg/mL. Davis’s Drug Guide for Nurses, 11th ed., amiodarone p. 147 (notebook index).'+note+'[[ref:amioLasix]]';
+  const entry=lineEvidence[key];
+  if (!entry || entry[0]==='Review only') return '**Y-site compatibility unconfirmed** — '+pair+'. '+(key==='3-15'?'The Davis chart columns could not be read reliably.':'No direct book entry was retrieved for this pair.')+note+'[[ref:ysite]]';
+  const [status,source]=entry;
+  return '**Y-site '+(status==='Conflict'?'sources disagree':'result requires verification')+'** — '+pair+'. No pair-specific test conditions verified.'+note+
+    '\n\nNotebookLM extraction for review only · '+status+' · Davis’s Drug Guide for Nurses, 11th ed. (2009), IV Y-site lists · '+source.replaceAll('(C)','(reported compatible)').replaceAll('(I)','(reported incompatible)')+'[[ref:ysite]]';
+}
+
 function processPharmacyQuery(input) {
   const query = input.toLowerCase().trim();
   
@@ -726,32 +1739,8 @@ function processPharmacyQuery(input) {
     return generateOptionsMenu('');
   }
 
-  // 1. Compatibility queries
-  if (query.includes('compatible') || query.includes('y-site') || query.includes('mix') || query.includes('co-infus') || query.includes('incompatib')) {
-    if (query.includes('furosemide') && (query.includes('amiodarone') || query.includes('cordarone'))) {
-      return `### ❌ Y-Site Compatibility: Furosemide + Amiodarone
-* **Result**: **INCOMPATIBLE**
-* **Mechanism**: Furosemide requires an alkaline vehicle (pH 8.5–9.5). Amiodarone is acidic (pH 3.8–4.5). Mixing them causes immediate neutralization, converting furosemide into its non-ionized free acid form which forms visible crystalline micro-precipitates.
-* **Clinical Action**: Administer through separate dedicated IV lines or flush thoroughly with PNSS between injections.[[ref:amioLasix]]`;
-    }
-    if (query.includes('bicarbonate') && (query.includes('norepinephrine') || query.includes('epinephrine') || query.includes('levophed'))) {
-      return `### ❌ Y-Site Compatibility: Sodium Bicarbonate + Catecholamines
-* **Result**: **INCOMPATIBLE**
-* **Mechanism**: Alkaline Sodium Bicarbonate rapidly oxidizes and inactivates catecholamines (Norepinephrine, Epinephrine, Dopamine).
-* **Clinical Action**: Use separate IV lines; never co-infuse bicarbonate in the same lumen as pressors.[[ref:ysite]]`;
-    }
-    if (query.includes('bicarbonate') && (query.includes('calcium'))) {
-      return `### ❌ Y-Site Compatibility: Sodium Bicarbonate + Calcium Gluconate / Chloride
-* **Result**: **INCOMPATIBLE**
-* **Mechanism**: Forms insoluble **Calcium Carbonate** white precipitate.
-* **Clinical Action**: Always flush lines between calcium and bicarbonate infusions.[[ref:ysite]]`;
-    }
-    return `### 🧪 Y-Site Physical Line Compatibility Summary
-* **Furosemide (Alkaline)**: Incompatible with acidic infusions (*Amiodarone, Dobutamine, Midazolam, Milrinone, Esmolol*). Compatible with *Norepinephrine, Epinephrine, Vasopressin, Heparin*.
-* **Sodium Bicarbonate**: Incompatible with *Norepinephrine, Epinephrine, Amiodarone, Milrinone, Calcium Gluconate*.
-* **Vasopressin**: Compatible at Y-site with *Norepinephrine, Epinephrine, Furosemide, Milrinone, Amiodarone, Heparin, Propofol*.
-* **Propofol (1% Lipid)**: Incompatible with *Furosemide*. Compatible with *Norepinephrine, Epinephrine, Vasopressin, Milrinone, Fentanyl*.[[ref:ysite]]`;
-  }
+  const result = lineQuestion(input, chatHistory);
+  if (result) return result;
 
   // 2. Specific Drug Monograph Search
   if (query.includes('heparin') || query.includes('aptt') || query.includes('anti-xa') || query.includes('hit') || query.includes('protamine')) {
@@ -1451,6 +2440,7 @@ async function streamAiReply() {
 function answerOffline(text, note) {
   removeTypingIndicator();
   const reply = processPharmacyQuery(text);
+  chatHistory.push({role:'user',content:text}, {role:'assistant',content:reply});
   let html = formatMarkdownResponse(reply.replace(SOURCE_TAG, '')) + pharmacyReferences(reply, false);
   if (note) html = `<div class="chat-mode-note">${note}</div>` + html;
   addReadButton(appendChatMessage(html, 'bot'));
@@ -1468,6 +2458,7 @@ async function sendChatMessage() {
   inputEl.value = '';
   showTypingIndicator();
 
+  if (lineQuestion(text, chatHistory)) return answerOffline(text);
   if (chatMode === 'unknown') await probeAiChat();
 
   if (!aiChatPossible()) {
