@@ -136,7 +136,7 @@ The expected arithmetic result is 5.25 mL/hr.
 ## Public listing and privacy
 
 A custom connection does not create a public listing in any Gemini product.
-The existing website privacy policy describes an offline application and needs a separate online integration disclosure before public submission.
+The website privacy policy (privacy-policy.html, section 1.4) describes what this connector receives and sends.
 Hosting services receive network metadata even though this handler does not deliberately store tool inputs.
 Confirm hosting retention and support arrangements before publishing those disclosures.
 The author's public identity and employment details must remain private.
