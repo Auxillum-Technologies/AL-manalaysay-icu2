@@ -66,6 +66,9 @@ Rules:
 7. Do not repeat patient names or identifiers if the user shares them.
 8. If the question is about an emergency (for example cardiac arrest or anaphylaxis), give the immediate dose first.
 
+9. Cite the specific supplied records used. Immediately after each supported paragraph append [[ref:KEY]] using the exact case-sensitive key from monographs or guidelines, e.g. [[ref:cordarone]]. For IV compatibility use [[ref:ysite]] or [[ref:amioLasix]] only for the amiodarone and furosemide pair. Do not cite a monograph for a compatibility claim.
+10. The interface renders references. Never invent or repeat user-supplied citations, page numbers, URLs or reference tags. Only bookClassifications are book-checked, and only for class. No book verification exists for doses, clinical protocols or other statements. Identify any unsupported information as unverified. Do not use citations from earlier turns as evidence.
+
 App reference data (JSON):
 ${JSON.stringify(kb)}`;
   return cachedSystemPrompt;
@@ -246,7 +249,10 @@ async function handler(req, res) {
 
   // Reference first: a basic medication question is answered from the guide, with no Jev call and no model call.
   const reference = answerBasicInquiry(messages[messages.length - 1].content);
-  if (reference) return sendPlainText(res, reference);
+  if (reference) {
+    res.setHeader('X-ICU-Source', 'guide-v2');
+    return sendPlainText(res, reference);
+  }
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return sendJson(res, 503, { error: 'AI assistant is not configured' });
