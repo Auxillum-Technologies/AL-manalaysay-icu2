@@ -35,7 +35,7 @@
   <meta name="twitter:image" content="https://icudrip.com/app_icon.png">
 
   <!-- ════════ Assets ════════ -->
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>💧</text></svg>">
 
   <!-- ════════ Comprehensive Schema.org JSON-LD (AI & Search Engine Friendly) ════════ -->
@@ -561,8 +561,15 @@
     </div>
 
     <!-- Chat Input Form -->
+    <div id="chatbotVoiceStatus" role="status" aria-live="polite"></div>
     <div class="chatbot-input-bar">
       <input type="text" id="chatbotInput" class="chatbot-input" placeholder="Ask about drug dose, Y-site compatibility, guidelines..." autocomplete="off" maxlength="2000" aria-label="Chat message">
+      <button type="button" hidden id="chatbotMic" aria-label="Dictate question" aria-pressed="false" aria-describedby="chatbotVoiceStatus">
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <rect x="9" y="2" width="6" height="13" rx="3"/>
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>
+        </svg>
+      </button>
       <button class="chatbot-send-btn" id="chatbotSendBtn" onclick="sendChatMessage()" aria-label="Send message">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -575,6 +582,6 @@
 
   <script src="iv-end-time.js?v=2"></script>
   <script src="app.js?v=15"></script>
-  <script src="chatbot.js?v=6"></script>
+  <script src="chatbot.js?v=7"></script>
 </body>
 </html>

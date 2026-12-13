@@ -3342,3 +3342,36 @@ body {
 #calcResult + .calc-section {
   margin-top: 20px;
 }
+
+/* Voice dictation in the pharmacy composer */
+.chatbot-input { min-width: 0; }
+#chatbotVoiceStatus:not(:empty) {
+  padding: 6px 14px;
+  background: #0f172a;
+  color: #bae6fd;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#chatbotMic:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid #38728c;
+  background: #10344a;
+  color: #7dd3fc;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+#chatbotMic:focus-visible { outline: 2px solid white; }
+#chatbotMic:disabled { opacity: .5; cursor: default; }
+#chatbotMic[aria-pressed="true"] { background: #be123c; border-color: #fda4af; }
+#chatbotMic[aria-pressed="true"] svg { display: none; }
+#chatbotMic[aria-pressed="true"]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: white;
+}

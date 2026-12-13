@@ -1076,12 +1076,101 @@ function processPharmacyQuery(input) {
 }
 
 // ── Chatbot UI Controller ──
+// One utterance per tap. Never send dictated text or store audio here.
+let voiceSession = null;
+function initVoiceInput(input) {
+  const mic = document.getElementById('chatbotMic');
+  const status = document.getElementById('chatbotVoiceStatus');
+  const send = document.getElementById('chatbotSendBtn');
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!mic || !status || !send || !window.isSecureContext || !Recognition) return;
+  mic.hidden = false;
+  const privacy = 'Chrome may process audio online. Keep patient identifiers out of dictation.';
+  status.textContent = privacy;
+  mic.addEventListener('click', () => {
+    if (voiceSession) return voiceSession.stop();
+    if (chatBusy || input.disabled) return;
+    let recognizer;
+    try { recognizer = new Recognition(); }
+    catch { status.textContent = 'Voice unavailable. Type your question.'; return; }
+    const draft = input.value;
+    let timer, stopping = false;
+    function finish(message, abort = false) {
+      if (voiceSession !== session) return;
+      voiceSession = null;
+      clearTimeout(timer);
+      if (abort) { try { recognizer.abort(); } catch {} }
+      input.readOnly = false;
+      send.disabled = chatBusy;
+      mic.setAttribute('aria-pressed', 'false');
+      mic.setAttribute('aria-label', 'Dictate question');
+      status.textContent = message;
+    }
+    const session = {
+      cancel: () => finish(privacy, true),
+      stop() {
+        if (stopping) return;
+        stopping = true;
+        clearTimeout(timer);
+        status.textContent = 'Finishing dictation…';
+        timer = setTimeout(() => finish('No final transcript. Try again.', true), 5000);
+        try { recognizer.stop(); } catch { session.cancel(); }
+      }
+    };
+    voiceSession = session;
+    recognizer.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-PH';
+    recognizer.continuous = false;
+    recognizer.interimResults = true;
+    recognizer.onstart = () => {
+      if (voiceSession === session && !stopping) status.textContent = 'Listening… Tap the square to stop.';
+    };
+    recognizer.onresult = event => {
+      if (voiceSession !== session) return;
+      const parts = Array.from(event.results);
+      const words = parts.map(r => r[0].transcript.trim()).join(' ').trim();
+      if (!words) return;
+      if (!parts.every(r => r.isFinal)) {
+        status.textContent = 'Listening… ' + words.slice(-100);
+        return;
+      }
+      const next = draft + (draft && !/\s$/.test(draft) ? ' ' : '') + words;
+      if (next.length > input.maxLength) return finish('Message too long. Shorten your draft and retry.', true);
+      input.value = next;
+      finish('Check drug names, doses and units before sending. Omit patient identifiers.', true);
+      input.scrollLeft = input.scrollWidth;
+    };
+    recognizer.onerror = event => {
+      const messages = {
+        'not-allowed': 'Allow microphone access in Chrome site settings, or type instead.',
+        'service-not-allowed': 'Speech recognition is blocked. Type your question.',
+        'no-speech': 'No speech detected. Tap the microphone to retry.',
+        'audio-capture': 'Microphone unavailable. Check your device.',
+        network: 'Voice service unavailable. Check your connection or type instead.'
+      };
+      finish(messages[event.error] || 'Dictation stopped. Try again or type.');
+    };
+    recognizer.onend = () => finish('No final transcript. Tap the microphone to retry.');
+    input.readOnly = true;
+    send.disabled = true;
+    mic.setAttribute('aria-pressed', 'true');
+    mic.setAttribute('aria-label', 'Stop dictation');
+    status.textContent = 'Starting microphone…';
+    timer = setTimeout(session.stop, 45000);
+    try { recognizer.start(); } catch { finish('Cannot start dictation. Type your question.', true); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) voiceSession?.cancel();
+  });
+  window.addEventListener('pagehide', () => voiceSession?.cancel());
+}
+
 function initPharmacyChatbot() {
   const modal = document.getElementById('chatbotModal');
   const overlay = document.getElementById('chatbotOverlay');
   const chatInput = document.getElementById('chatbotInput');
 
   if (chatInput) {
+    initVoiceInput(chatInput);
     chatInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -1116,6 +1205,7 @@ function openChatbot() {
 }
 
 function closeChatbot() {
+  voiceSession?.cancel();
   const modal = document.getElementById('chatbotModal');
   const overlay = document.getElementById('chatbotOverlay');
   if (modal) modal.classList.remove('open');
@@ -1173,6 +1263,8 @@ function probeAiChat() {
 
 function setChatBusy(busy) {
   chatBusy = busy;
+  const mic = document.getElementById('chatbotMic');
+  if (mic) mic.disabled = busy;
   const inputEl = document.getElementById('chatbotInput');
   const sendBtn = document.getElementById('chatbotSendBtn');
   if (inputEl) inputEl.disabled = busy;
@@ -1240,6 +1332,7 @@ function answerOffline(text, note) {
 }
 
 async function sendChatMessage() {
+  if (voiceSession) return;
   const inputEl = document.getElementById('chatbotInput');
   if (!inputEl || chatBusy) return;
   const text = inputEl.value.trim();
@@ -1288,6 +1381,7 @@ async function sendChatMessage() {
 }
 
 function resetChat() {
+  voiceSession?.cancel();
   chatHistory.length = 0;
   const messagesEl = document.getElementById('chatbotMessages');
   if (!messagesEl) return;
@@ -1299,6 +1393,7 @@ function resetChat() {
 }
 
 function askSuggestedQuestion(text) {
+  if (voiceSession) return;
   const inputEl = document.getElementById('chatbotInput');
   if (inputEl) {
     inputEl.value = text;
