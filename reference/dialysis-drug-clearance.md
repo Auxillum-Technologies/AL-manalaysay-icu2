@@ -1,0 +1,17 @@
+# Dialysis drug clearance
+
+ICU2 · Reference draft · 13 December 2026 · [NotebookLM books](https://notebook.google.com/notebook/04efd8b4-d76b-46dc-9bbe-628814cc5414)
+
+The questions are original examples. The clinical summaries paraphrase the cited book passages. Confirm applicability with pharmacy and current local protocols. These historical sources cannot authorize a dose, hold, line change or discard time. For active emergencies, use the immediate local response pathway.
+
+|ID|English|Taglish|Short or spoken|Book summary|Book and section|
+|---|---|---|---|---|---|
+|ICU034|What determines drug removal by hemodialysis?|Ano ang factors sa drug removal sa HD?|hemodialysis clearance factors|Molecular weight, protein binding, membrane adsorption and the contribution of filtration affect clearance.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 622–623 / Dialytic clearance|
+|ICU035|Does peritoneal dialysis remove drugs efficiently?|Malakas ba magtanggal ng gamot ang PD?|peritoneal dialysis drug clearance|Removal is often limited. Low distribution volume, low protein binding and absent alternative elimination favor a larger PD contribution.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 622–623 / Dialytic clearance|
+|ICU036|Can old low flux data predict high flux clearance?|Pareho ba ang low flux at high flux sa drug removal?|high flux versus low flux clearance|High-flux membranes may increase diffusive and convective removal. Older low-flux estimates may not transfer.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 624 / Dosing of commonly used drugs|
+|ICU037|Why does timing matter for dialyzable drugs?|Bakit mahalaga ang timing ng dialyzable meds sa HD?|drug timing around HD|The handbook discusses post-session timing to limit removal of susceptible drugs. This alone cannot justify delaying a prescribed dose.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 624 / Dosing of commonly used drugs|
+|ICU038|Does CRRT downtime affect medication review?|Kailangan ba ireview ang gamot pag tumigil ang CRRT?|CRRT downtime and dosing|A pause interrupts extracorporeal removal. Review the delivered treatment and downtime before applying a schedule based on uninterrupted clearance.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 646–647 / Timing of CRRT|
+|ICU039|Which CRRT setting matters most for drug removal?|Ano ang mahalagang setting sa CRRT drug clearance?|CRRT effluent volume|The handbook highlights effluent volume. Modality and drug properties also influence removal.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 647 / Modality of CRRT|
+|ICU040|Does protein binding affect hemofiltration?|May epekto ba ang protein binding sa hemofiltration?|free drug in CRRT|The free fraction is available for filtration. Albumin, pH, bilirubin and interactions can alter binding.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 646–647 / Protein binding|
+|ICU041|How does pure hemofiltration clear medication?|Paano natatanggal ang gamot sa pure hemofiltration?|hemofiltration convection|Pure hemofiltration uses convection. Clearance depends on ultrafiltration rate.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 647 / Modality of CRRT|
+|ICU042|Which drugs can gain clearance when CRRT starts?|Anong gamot ang mas naclear pag nagsimula ang CRRT?|CRRT renal elimination|Drugs normally excreted unchanged by the kidneys may gain substantial clearance when CRRT begins in acute kidney injury.|Oxford Handbook of Dialysis, 4th ed., ch. 18, pp. 646–647 / Route of drug elimination|
