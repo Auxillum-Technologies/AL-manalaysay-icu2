@@ -114,6 +114,37 @@ async function readJsonBody(req) {
 }
 
 // Returns a clean message list or null when the input is not usable.
+// Exact lookup only. Never drop qualifiers, additional drugs or negations.
+let bedsideIndex;
+function bedsideAnswer(question) {
+  const normalize = s => s.toLowerCase().trim().replace(/[?.!]+$/, '').replace(/\s+/g, ' ');
+  if (!bedsideIndex) {
+    const index = new Map();
+    const files = [
+      'iv-line-management', 'drug-dilution', 'drug-stability',
+      'extravasation-management', 'antidotes-reversal', 'renal-dose-adjustment',
+      'dialysis-drug-clearance', 'drug-interactions', 'nursing-monitoring'
+    ];
+    for (const name of files) {
+      const file = path.join(__dirname, '..', 'reference', name + '.md');
+      const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+      for (const row of rows) {
+        if (!/^\|ICU\d+\|/.test(row)) continue;
+        const [, id, en, tl, short, answer, citation] = row.split('|');
+        if (!answer || !citation) continue;
+        const reply = answer + '\n\n**Reference** · ' + citation +
+          '\n\nICU2 ' + id + ' · Historical book summary. Verify against current local guidance.';
+        for (const q of [en, tl, short, 'Can you check ' + short, 'Pa-check ng ' + short]) {
+          const key = normalize(q);
+          index.set(key, index.has(key) ? null : reply);
+        }
+      }
+    }
+    bedsideIndex = index;
+  }
+  return bedsideIndex.get(normalize(question)) || null;
+}
+
 function sanitizeMessages(input) {
   if (!Array.isArray(input)) return null;
   const clean = [];
@@ -254,7 +285,7 @@ async function handler(req, res) {
   if (!lineQuestion) loadKnowledgeBase();
   const line = lineQuestion(messages.at(-1).content, messages.slice(0,-1));
   if (line) return sendPlainText(res, line);
-  const reference = answerBasicInquiry(messages[messages.length - 1].content);
+  const reference = bedsideAnswer(messages.at(-1).content) || answerBasicInquiry(messages.at(-1).content);
   if (reference) {
     res.setHeader('X-ICU-Source', 'guide-v2');
     return sendPlainText(res, reference);
