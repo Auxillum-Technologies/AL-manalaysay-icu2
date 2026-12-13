@@ -2,6 +2,9 @@
   "functions": {
     "api/mcp.js": {
       "includeFiles": "{app.js,scripts/load-drugs.cjs,scripts/build-seo.cjs}"
+    },
+    "api/tts.py": {
+      "excludeFiles": "{android/**,android-app/**,assets/**,public/**,reference/**,tests/**,scripts/**,node_modules/**,**/*.{js,cjs,css,html,md,png,jpg,webp,apk,aab,pdf,zip,mp4}}"
     }
   }
 }

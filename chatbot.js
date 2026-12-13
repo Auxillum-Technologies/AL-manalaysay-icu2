@@ -1077,6 +1077,119 @@ function processPharmacyQuery(input) {
 
 // ── Chatbot UI Controller ──
 // One utterance per tap. Never send dictated text or store audio here.
+// Optional read-aloud. Only completed replies enter this path.
+let playback = null;
+let autoRead = false;
+function stopReading() {
+  if (!playback) return;
+  const current = playback;
+  playback = null;
+  current.controller.abort();
+  current.audio.pause();
+  if (current.url) URL.revokeObjectURL(current.url);
+  if (current.utterance) window.speechSynthesis.cancel();
+  current.button.textContent = '▶ Listen';
+}
+
+function speechChunks(value) {
+  const words = value.trim().split(/\s+/);
+  const result = [];
+  let part = '';
+  for (const word of words) {
+    if (word.length > 230) return [];
+    if (part && (part.length + word.length > 229 || (part.length > 85 && /[.!?]$/.test(part)))) {
+      result.push(part);
+      part = '';
+    }
+    part += (part ? ' ' : '') + word;
+  }
+  if (part) result.push(part);
+  return result;
+}
+
+function readReply(button, bubble) {
+  const toggled = playback?.button === button;
+  stopReading();
+  if (toggled || voiceSession || document.hidden) return;
+  const body = bubble.cloneNode(true);
+  body.querySelectorAll('button, .chat-references, .chat-mode-note, .read-controls, .chat-options-grid').forEach(el => el.remove());
+  body.querySelectorAll('table').forEach(el => el.replaceWith(' See the table in the written reply. '));
+  body.querySelectorAll('br, p, li, h2, h3, h4, div').forEach(el => el.append(' '));
+  const chunks = speechChunks(body.textContent);
+  if (!chunks.length) { button.textContent = 'Audio unavailable'; return; }
+  const state = {button, audio: new Audio(), controller: new AbortController()};
+  playback = state;
+  let local = false;
+  function failed() {
+    if (playback !== state) return;
+    stopReading();
+    button.textContent = 'Retry audio';
+  }
+  async function next(index) {
+    if (playback !== state) return;
+    if (state.url) URL.revokeObjectURL(state.url);
+    state.url = null;
+    if (index >= chunks.length) return stopReading();
+    const text = chunks[index];
+    const advance = () => next(index + 1);
+    if (!local) {
+      button.textContent = '■ Loading…';
+      const request = new AbortController();
+      const cancel = () => request.abort();
+      state.controller.signal.addEventListener('abort', cancel);
+      const timer = setTimeout(cancel, 4500);
+      try {
+        const response = await fetch('/api/tts', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({text}), signal: request.signal, cache: 'no-store'
+        });
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw Error();
+        const blob = await response.blob();
+        if (playback !== state) return;
+        state.url = URL.createObjectURL(blob);
+        state.audio.src = state.url;
+        state.audio.onended = advance;
+        state.audio.onerror = failed;
+        button.textContent = '■ Stop';
+        await state.audio.play();
+        return;
+      } catch {
+        if (playback !== state) return;
+        local = true;
+      } finally {
+        clearTimeout(timer);
+        state.controller.signal.removeEventListener('abort', cancel);
+      }
+    }
+    // Use only a local voice so a fallback cannot forward text to another provider.
+    const voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en/i.test(v.lang));
+    if (!voice) return failed();
+    const u = new SpeechSynthesisUtterance(text);
+    state.utterance = u;
+    u.voice = voice;
+    u.onend = advance;
+    u.onerror = failed;
+    button.textContent = '■ Stop · Device';
+    window.speechSynthesis.speak(u);
+  }
+  next(0).catch(failed);
+}
+
+function addReadButton(bubble) {
+  const modal = document.getElementById('chatbotModal');
+  if (!bubble || !bubble.textContent.trim() || bubble.querySelector('[onclick]')) return;
+  const bar = document.createElement('div');
+  bar.className = 'read-controls';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'chatbot-suggestion-pill';
+  button.textContent = '▶ Listen';
+  button.addEventListener('click', () => readReply(button, bubble));
+  bar.append(button, ' Check written doses and units.');
+  bubble.prepend(bar);
+  if (autoRead && modal?.classList.contains('open')) readReply(button, bubble);
+}
+
 let voiceSession = null;
 function initVoiceInput(input) {
   const mic = document.getElementById('chatbotMic');
@@ -1090,6 +1203,7 @@ function initVoiceInput(input) {
   mic.addEventListener('click', () => {
     if (voiceSession) return voiceSession.stop();
     if (chatBusy || input.disabled) return;
+    stopReading();
     let recognizer;
     try { recognizer = new Recognition(); }
     catch { status.textContent = 'Voice unavailable. Type your question.'; return; }
@@ -1165,6 +1279,15 @@ function initVoiceInput(input) {
 }
 
 function initPharmacyChatbot() {
+  const readToggle = document.getElementById('chatReadToggle');
+  readToggle?.addEventListener('click', () => {
+    autoRead = !autoRead;
+    readToggle.setAttribute('aria-pressed', String(autoRead));
+    readToggle.textContent = autoRead ? 'Read replies · On' : 'Read replies · Off';
+    if (!autoRead) stopReading();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopReading(); });
+  window.addEventListener('pagehide', stopReading);
   const modal = document.getElementById('chatbotModal');
   const overlay = document.getElementById('chatbotOverlay');
   const chatInput = document.getElementById('chatbotInput');
@@ -1205,6 +1328,7 @@ function openChatbot() {
 }
 
 function closeChatbot() {
+  stopReading();
   voiceSession?.cancel();
   const modal = document.getElementById('chatbotModal');
   const overlay = document.getElementById('chatbotOverlay');
@@ -1320,6 +1444,7 @@ async function streamAiReply() {
   if (!text.trim()) throw new Error('Empty AI reply');
   if (frame) cancelAnimationFrame(frame);
   paint();
+  addReadButton(bubble);
   return text;
 }
 
@@ -1328,10 +1453,11 @@ function answerOffline(text, note) {
   const reply = processPharmacyQuery(text);
   let html = formatMarkdownResponse(reply.replace(SOURCE_TAG, '')) + pharmacyReferences(reply, false);
   if (note) html = `<div class="chat-mode-note">${note}</div>` + html;
-  appendChatMessage(html, 'bot');
+  addReadButton(appendChatMessage(html, 'bot'));
 }
 
 async function sendChatMessage() {
+  stopReading();
   if (voiceSession) return;
   const inputEl = document.getElementById('chatbotInput');
   if (!inputEl || chatBusy) return;
@@ -1381,6 +1507,7 @@ async function sendChatMessage() {
 }
 
 function resetChat() {
+  stopReading();
   voiceSession?.cancel();
   chatHistory.length = 0;
   const messagesEl = document.getElementById('chatbotMessages');
