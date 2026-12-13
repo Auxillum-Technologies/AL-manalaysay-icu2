@@ -6,7 +6,267 @@
    - Bedside ICU Pharmacotherapy Protocol Database
    ============================================================ */
 
+// These are scoped book checks, not blanket endorsements of dosing or protocols.
+const BOOK_CLASSES = {
+  heparin: 'anticoagulant', dopamine: 'adrenergic vasopressor',
+  dobutamine: 'adrenergic inotrope', epinephrine: 'adrenergic vasopressor',
+  isoket: 'nitrate vasodilator', nicardipine: 'calcium channel blocker',
+  cordarone: 'class III antiarrhythmic', esmolol: 'beta blocker',
+  midazolam: 'benzodiazepine', milrinone: 'inotrope',
+  nitroprusside: 'vasodilator', labetalol: 'beta blocker', furosemide: 'diuretic'
+};
+
+const PRODUCT_LABELS = {
+  "heparin": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a3041c04-0ea8-4d36-81ce-c5091c906316",
+  "dopamine": "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?audience=consumer&setid=1f306ad2-3606-4525-5a8a-ce78f426c1a2",
+  "dobutamine": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=dc537761-d5f4-488d-24ab-b2bcd2b17b7a",
+  "norepinephrine": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4b054c27-ed64-40e2-8eba-b7f2ec780a82",
+  "epinephrine": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=614b10a6-7c9f-452e-b1af-f06321058fbb",
+  "vasopressin": "https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=971f9b1c-6094-4f80-920b-cb5d7e62950a&type=display",
+  "isoket": "https://www.medicines.org.uk/emc/medicine/35032/spc",
+  "ntg": "https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=9453bd8b-5d54-5dc8-e053-2995a90a95b2&type=display",
+  "nicardipine": "https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=372a4381-7302-4df7-81bb-a9521907f867&type=display",
+  "cordarone": "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=545e9d26-0b4a-4784-b9c4-f8d62caf3a7c#page=2",
+  "esmolol": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=9c1e3a64-0ef0-4071-ad6f-63ff8789b198",
+  "precedex": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1896a96e-25f8-494e-9a96-6463b52fb102",
+  "streptokinase": "https://pdf.hres.ca/dpd_pm/00003639.PDF#page=4",
+  "lidocaine": "https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=4e46cac7-00cd-4a01-ba11-9af4960cfbe9&type=display",
+  "mgso4": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5a0f9db9-b8be-c923-e063-6394a90a7dd7",
+  "potassium": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=bf8e8ac7-e6a8-4571-a0ea-7bcab89290f6",
+  "sodium": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f2475fa3-ab1d-4b81-8127-b58cd0790a54",
+  "nahco3": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=8664c7ce-707b-4c6c-9ce4-7160b5f877f8",
+  "propofol": "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?audience=professional&setid=3acf8e6c-827d-11e2-9e96-0800200c9a66",
+  "fentanyl": "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=aacf276b-e133-4199-ad3f-67b894744c04#page=1",
+  "midazolam": "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=f051776f-94c5-4e34-80ed-f45b9c36881e#page=1",
+  "ketamine": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=76d6aad3-0515-49da-a6e1-3fe2a1938a24",
+  "milrinone": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=07dddead-22ed-004c-e063-6294a90a76fc",
+  "nitroprusside": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=820eadcb-1230-4b17-a652-e69b52b3c12f",
+  "phenylephrine": "https://dailymed.nlm.nih.gov/dailymed/getFile.cfm?setid=c2ba1b3e-94bc-494d-b0fe-4ab9dd61dddc#page=1",
+  "labetalol": "https://dailymed.nlm.nih.gov/dailymed/getFile.cfm?setid=1c9d496d-cace-4283-82bb-6dcd3828b73e#page=2",
+  "rocuronium": "https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=04c9812d-5aa3-4949-ad02-c618028f1bb0",
+  "sugammadex": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8e685b67-6804-4d97-b43e-0259b3fe231f",
+  "furosemide": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d76bd85a-8e57-477e-9607-c9435f1e26fb",
+  "nac": "https://www.dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=3b0310d2-4e70-4b94-8d69-cb5999a32b54&type=display",
+  "calciumGluconate": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3cbf6bf7-2415-4435-b3df-41855514a05d"
+};
+
+// Related reading only. Generated from titles named in the 19 guide sections.
+const GUIDE_READING = {
+ "dopamine": [
+  "1.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "Rnotes: Nurse’s Clinical Pocket Guide",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "dobutamine": [
+  "1.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "norepinephrine": [
+  "1.3",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "Handbook of Local Anesthesia",
+   "Notes in Neuroanaesthesia and Critical Care",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "epinephrine": [
+  "1.4",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "vasopressin": [
+  "1.5",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "Rnotes: Nurse’s Clinical Pocket Guide",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "isoket": [
+  "2.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "BRS Pharmacology"
+  ]
+ ],
+ "ntg": [
+  "2.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology"
+  ]
+ ],
+ "nicardipine": [
+  "2.3",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "cordarone": [
+  "3.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology"
+  ]
+ ],
+ "esmolol": [
+  "3.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology"
+  ]
+ ],
+ "precedex": [
+  "4.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "fentanyl": [
+  "4.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "Oxford Handbook of Dialysis",
+   "Lippincott’s Fast Facts for NCLEX-RN",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "heparin": [
+  "5.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "ABC of Antithrombotic Therapy",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "streptokinase": [
+  "5.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "ABC of Antithrombotic Therapy"
+  ]
+ ],
+ "mgso4": [
+  "6.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide"
+  ]
+ ],
+ "potassium": [
+  "6.2",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "Rnotes: Nurse’s Clinical Pocket Guide",
+   "Oxford Handbook of Dialysis"
+  ]
+ ],
+ "sodium": [
+  "6.3",
+  [
+   "Critical Care Notes: Clinical Pocket Guide",
+   "Rnotes: Nurse’s Clinical Pocket Guide",
+   "Notes in Neuroanaesthesia and Critical Care",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "nahco3": [
+  "6.4",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "Rnotes: Nurse’s Clinical Pocket Guide",
+   "Oxford Handbook of Dialysis",
+   "ICU Drug Study Review"
+  ]
+ ],
+ "lidocaine": [
+  "7.1",
+  [
+   "Davis’s Drug Guide for Nurses",
+   "Critical Care Notes: Clinical Pocket Guide",
+   "BRS Pharmacology",
+   "Handbook of Local Anesthesia"
+  ]
+ ]
+};
+const BOOK_TITLE = 'Deglin & Vallerand, Davis’s Drug Guide for Nurses, 11th ed. (2009)';
+const SOURCE_TAG = /\[\[ref:([a-zA-Z0-9_]+)\]\]/g;
+
+function pharmacyReferences(answer, online) {
+  const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const ids = new Set(Array.from(answer.matchAll(SOURCE_TAG), m => m[1]));
+  const lines = [];
+  let book = false;
+  for (const id of ids) {
+    if (own(PHARMACY_KB.monographs, id)) {
+      const name = escapeChatHtml(PHARMACY_KB.monographs[id].name);
+      lines.push('App guide · ' + name);
+      if (own(BOOK_CLASSES, id)) {
+        book = true;
+        lines.push(BOOK_TITLE + ' · ' + name + ' · Classification only — ' + BOOK_CLASSES[id]);
+      }
+      if (own(GUIDE_READING, id)) {
+        const [section, titles] = GUIDE_READING[id];
+        if (titles.length) lines.push('Related reading · ICU guide v2 §' + section + ' — ' +
+          titles.map(escapeChatHtml).join(' · '));
+      }
+      if (own(PRODUCT_LABELS, id)) {
+        const label = id === 'isoket' ? 'emc product information' :
+          id === 'streptokinase' ? 'Canadian product monograph (historical)' : 'DailyMed label';
+        lines.push('Cross-check · <a style="color:inherit;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="' +
+          escapeChatHtml(PRODUCT_LABELS[id]) + '">' + name + ' — ' + label + '</a>');
+      }
+    } else if (own(PHARMACY_KB.guidelines, id)) {
+      lines.push('App guideline summary · ' + escapeChatHtml(PHARMACY_KB.guidelines[id].split('\n')[0].replace(/^#+ */, '')));
+    } else if (id === 'ysite' || id === 'amioLasix') {
+      lines.push('App guide · IV line compatibility');
+      if (id === 'amioLasix') lines.push('<a style="color:inherit;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="https://www.dailymed.nlm.nih.gov/dailymed/getFile.cfm?setid=3a53668c-adda-44c2-a743-e79e467437e3#page=5">DailyMed · Amiodarone, Table 3 · Y-site precipitation in D5W at amiodarone 6 mg/mL and furosemide 10 mg/mL</a>');
+    }
+  }
+  if (!lines.length) lines.push(online ? 'AI response · No matched reference.' : 'ICU pharmacy app · Offline guide');
+  if (!book) lines.push('No verified book citation for this response.');
+  if (online && ids.size) lines.push('AI-selected references. Verify the individual claims.');
+  lines.push('Check doses and IV compatibility with pharmacy and local protocols.');
+  return '<div class="chat-references" style="margin-top:12px;padding-top:8px;border-top:1px solid currentColor;font-size:0.9em;overflow-wrap:anywhere"><strong>References</strong><br>' +
+    lines.join('<br>') + '</div>';
+}
+
 const PHARMACY_KB = {
+  bookClassifications: BOOK_CLASSES,
   // ── Complete Drug Monographs ──
   monographs: {
     basicFormulas: {
@@ -472,25 +732,25 @@ function processPharmacyQuery(input) {
       return `### ❌ Y-Site Compatibility: Furosemide + Amiodarone
 * **Result**: **INCOMPATIBLE**
 * **Mechanism**: Furosemide requires an alkaline vehicle (pH 8.5–9.5). Amiodarone is acidic (pH 3.8–4.5). Mixing them causes immediate neutralization, converting furosemide into its non-ionized free acid form which forms visible crystalline micro-precipitates.
-* **Clinical Action**: Administer through separate dedicated IV lines or flush thoroughly with PNSS between injections.`;
+* **Clinical Action**: Administer through separate dedicated IV lines or flush thoroughly with PNSS between injections.[[ref:amioLasix]]`;
     }
     if (query.includes('bicarbonate') && (query.includes('norepinephrine') || query.includes('epinephrine') || query.includes('levophed'))) {
       return `### ❌ Y-Site Compatibility: Sodium Bicarbonate + Catecholamines
 * **Result**: **INCOMPATIBLE**
 * **Mechanism**: Alkaline Sodium Bicarbonate rapidly oxidizes and inactivates catecholamines (Norepinephrine, Epinephrine, Dopamine).
-* **Clinical Action**: Use separate IV lines; never co-infuse bicarbonate in the same lumen as pressors.`;
+* **Clinical Action**: Use separate IV lines; never co-infuse bicarbonate in the same lumen as pressors.[[ref:ysite]]`;
     }
     if (query.includes('bicarbonate') && (query.includes('calcium'))) {
       return `### ❌ Y-Site Compatibility: Sodium Bicarbonate + Calcium Gluconate / Chloride
 * **Result**: **INCOMPATIBLE**
 * **Mechanism**: Forms insoluble **Calcium Carbonate** white precipitate.
-* **Clinical Action**: Always flush lines between calcium and bicarbonate infusions.`;
+* **Clinical Action**: Always flush lines between calcium and bicarbonate infusions.[[ref:ysite]]`;
     }
     return `### 🧪 Y-Site Physical Line Compatibility Summary
 * **Furosemide (Alkaline)**: Incompatible with acidic infusions (*Amiodarone, Dobutamine, Midazolam, Milrinone, Esmolol*). Compatible with *Norepinephrine, Epinephrine, Vasopressin, Heparin*.
 * **Sodium Bicarbonate**: Incompatible with *Norepinephrine, Epinephrine, Amiodarone, Milrinone, Calcium Gluconate*.
 * **Vasopressin**: Compatible at Y-site with *Norepinephrine, Epinephrine, Furosemide, Milrinone, Amiodarone, Heparin, Propofol*.
-* **Propofol (1% Lipid)**: Incompatible with *Furosemide*. Compatible with *Norepinephrine, Epinephrine, Vasopressin, Milrinone, Fentanyl*.`;
+* **Propofol (1% Lipid)**: Incompatible with *Furosemide*. Compatible with *Norepinephrine, Epinephrine, Vasopressin, Milrinone, Fentanyl*.[[ref:ysite]]`;
   }
 
   // 2. Specific Drug Monograph Search
@@ -502,7 +762,7 @@ function processPharmacyQuery(input) {
 * **ICU Dosing**: **${mono.dosing}**
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Critical Warning & Reversal**: ${mono.warnings}`;
+* **Critical Warning & Reversal**: ${mono.warnings}[[ref:heparin]]`;
   }
 
   if (query.includes('dopamine') || query.includes('intropin')) {
@@ -513,7 +773,7 @@ function processPharmacyQuery(input) {
 * **Dosing Ranges**: **${mono.dosing}**
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Clinical Warning**: ${mono.warnings}`;
+* **Clinical Warning**: ${mono.warnings}[[ref:dopamine]]`;
   }
 
   if (query.includes('dobutamine') || query.includes('dobutrex')) {
@@ -524,7 +784,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: **${mono.dosing}**
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Clinical Warning**: ${mono.warnings}`;
+* **Clinical Warning**: ${mono.warnings}[[ref:dobutamine]]`;
   }
 
   if (query.includes('norepinephrine') || query.includes('levophed') || query.includes('noradrenalin')) {
@@ -535,7 +795,7 @@ function processPharmacyQuery(input) {
 * **ICU Dosing**: **${mono.dosing}**
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Safety & Central Line Warning**: ${mono.warnings}`;
+* **Safety & Central Line Warning**: ${mono.warnings}[[ref:norepinephrine]]`;
   }
 
   if (query.includes('epinephrine') || query.includes('adrenaline') || query.includes('anaphylaxis')) {
@@ -546,7 +806,7 @@ function processPharmacyQuery(input) {
 * **Dosing Protocols**: **${mono.dosing}**
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Clinical Considerations**: ${mono.warnings}`;
+* **Clinical Considerations**: ${mono.warnings}[[ref:epinephrine]]`;
   }
 
   if (query.includes('vasopressin') || query.includes('argipressin') || query.includes('adh')) {
@@ -557,7 +817,7 @@ function processPharmacyQuery(input) {
 * **ICU Dosing (Fixed)**: **${mono.dosing}**
 * **Standard Preparation**: 20 units / 100 mL (0.2 u/mL) → **0.03 units/min = 9.0 mL/hr**
 * **Fluid-Restricted Prep**: 40 units / 100 mL (0.4 u/mL) → **0.03 units/min = 4.5 mL/hr**
-* **Safety & Line Requirement**: ${mono.warnings}`;
+* **Safety & Line Requirement**: ${mono.warnings}[[ref:vasopressin]]`;
   }
 
   if (query.includes('isoket') || query.includes('isosorbide dinitrate')) {
@@ -568,7 +828,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Warning**: ${mono.warnings}`;
+* **Warning**: ${mono.warnings}[[ref:isoket]]`;
   }
 
   if (query.includes('ntg') || query.includes('nitroglycerin') || query.includes('glyceryl trinitrate')) {
@@ -579,7 +839,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Tubing & Line Warning**: ${mono.warnings}`;
+* **Tubing & Line Warning**: ${mono.warnings}[[ref:ntg]]`;
   }
 
   if (query.includes('nicardipine') || query.includes('cardene')) {
@@ -590,7 +850,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Site Warning**: ${mono.warnings}`;
+* **Site Warning**: ${mono.warnings}[[ref:nicardipine]]`;
   }
 
   if (query.includes('cordarone') || query.includes('amiodarone')) {
@@ -601,7 +861,7 @@ function processPharmacyQuery(input) {
 * **Dosing Protocols**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Filter & Y-Site Warning**: ${mono.warnings}`;
+* **Filter & Y-Site Warning**: ${mono.warnings}[[ref:cordarone]]`;
   }
 
   if (query.includes('esmolol') || query.includes('brevibloc')) {
@@ -612,7 +872,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Warning**: ${mono.warnings}`;
+* **Warning**: ${mono.warnings}[[ref:esmolol]]`;
   }
 
   if (query.includes('precedex') || query.includes('dexmedetomidine')) {
@@ -623,7 +883,7 @@ function processPharmacyQuery(input) {
 * **ICU Sedation Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **PADIS Advantage**: ${mono.warnings}`;
+* **PADIS Advantage**: ${mono.warnings}[[ref:precedex]]`;
   }
 
   if (query.includes('streptokinase') || query.includes('thrombolytic') || query.includes('clot buster')) {
@@ -634,7 +894,7 @@ function processPharmacyQuery(input) {
 * **Dosing Protocols**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Antibody & Allergic Warning**: ${mono.warnings}`;
+* **Antibody & Allergic Warning**: ${mono.warnings}[[ref:streptokinase]]`;
   }
 
   if (query.includes('lidocaine') || query.includes('xylocaine') || query.includes('last')) {
@@ -645,7 +905,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Toxicity (LAST) Warning**: ${mono.warnings}`;
+* **Toxicity (LAST) Warning**: ${mono.warnings}[[ref:lidocaine]]`;
   }
 
   if (query.includes('mgso4') || query.includes('magnesium') || query.includes('torsades') || query.includes('eclampsia')) {
@@ -656,7 +916,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Toxicity Antidote Warning**: ${mono.warnings}`;
+* **Toxicity Antidote Warning**: ${mono.warnings}[[ref:mgso4]]`;
   }
 
   if (query.includes('potassium') || query.includes('k+') || query.includes('kcl') || query.includes('hypokalemia')) {
@@ -667,7 +927,7 @@ function processPharmacyQuery(input) {
 * **IV Infusion Rate Limits**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Fatal IV Push Warning**: ${mono.warnings}`;
+* **Fatal IV Push Warning**: ${mono.warnings}[[ref:potassium]]`;
   }
 
   if (query.includes('sodium') || query.includes('na+') || query.includes('hypertonic') || query.includes('3%') || query.includes('ods')) {
@@ -678,7 +938,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Central Pontine Myelinolysis (ODS) Warning**: ${mono.warnings}`;
+* **Central Pontine Myelinolysis (ODS) Warning**: ${mono.warnings}[[ref:sodium]]`;
   }
 
   if (query.includes('bicarbonate') || query.includes('nahco3') || query.includes('bicarb')) {
@@ -689,7 +949,7 @@ function processPharmacyQuery(input) {
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Y-Site Precipitation Warning**: ${mono.warnings}`;
+* **Y-Site Precipitation Warning**: ${mono.warnings}[[ref:nahco3]]`;
   }
 
   if (query.includes('propofol') || query.includes('diprivan') || query.includes('pris')) {
@@ -699,7 +959,7 @@ function processPharmacyQuery(input) {
 * **ICU Sedation Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
 * **Adverse Effects**: ${mono.adverseEffects}
-* **Critical Warning**: ${mono.warnings}`;
+* **Critical Warning**: ${mono.warnings}[[ref:propofol]]`;
   }
 
   if (query.includes('fentanyl') || query.includes('rigid chest')) {
@@ -708,7 +968,7 @@ function processPharmacyQuery(input) {
 * **Mechanism**: ${mono.mechanism}
 * **ICU Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
-* **Adverse Effects & Rigidity Warning**: ${mono.warnings}`;
+* **Adverse Effects & Rigidity Warning**: ${mono.warnings}[[ref:fentanyl]]`;
   }
 
   if (query.includes('midazolam') || query.includes('dormicum')) {
@@ -717,7 +977,7 @@ function processPharmacyQuery(input) {
 * **Mechanism**: ${mono.mechanism}
 * **ICU Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
-* **Guideline Warning**: ${mono.warnings}`;
+* **Guideline Warning**: ${mono.warnings}[[ref:midazolam]]`;
   }
 
   if (query.includes('ketamine') || query.includes('ketalar')) {
@@ -726,7 +986,7 @@ function processPharmacyQuery(input) {
 * **Mechanism**: ${mono.mechanism}
 * **Dosing (RSI & Analgesia)**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
-* **Clinical Considerations**: ${mono.warnings}`;
+* **Clinical Considerations**: ${mono.warnings}[[ref:ketamine]]`;
   }
 
   if (query.includes('milrinone') || query.includes('primacor')) {
@@ -735,7 +995,7 @@ function processPharmacyQuery(input) {
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
 * **Pharmacokinetics**: ${mono.pharmacokinetics}
-* **Adverse Effects & Line Compatibility**: ${mono.warnings}`;
+* **Adverse Effects & Line Compatibility**: ${mono.warnings}[[ref:milrinone]]`;
   }
 
   if (query.includes('nitroprusside') || query.includes('cyanide') || query.includes('nipride')) {
@@ -743,7 +1003,7 @@ function processPharmacyQuery(input) {
     return `### ⚡ ${mono.name} Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
-* **Toxicity Warnings**: ${mono.warnings}`;
+* **Toxicity Warnings**: ${mono.warnings}[[ref:nitroprusside]]`;
   }
 
   if (query.includes('phenylephrine') || query.includes('neo-synephrine')) {
@@ -751,7 +1011,7 @@ function processPharmacyQuery(input) {
     return `### 💉 ${mono.name} Vasopressor Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
-* **Hemodynamic Profile**: ${mono.warnings}`;
+* **Hemodynamic Profile**: ${mono.warnings}[[ref:phenylephrine]]`;
   }
 
   if (query.includes('labetalol') || query.includes('trandate')) {
@@ -759,7 +1019,7 @@ function processPharmacyQuery(input) {
     return `### 🩸 ${mono.name} Antihypertensive Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
-* **Clinical Indications**: ${mono.warnings}`;
+* **Clinical Indications**: ${mono.warnings}[[ref:labetalol]]`;
   }
 
   if (query.includes('rocuronium') || query.includes('zemuron') || query.includes('paralysis') || query.includes('rsi')) {
@@ -767,7 +1027,7 @@ function processPharmacyQuery(input) {
     return `### 🧊 ${mono.name} Neuromuscular Blocker Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
-* **Reversal**: ${mono.warnings}`;
+* **Reversal**: ${mono.warnings}[[ref:rocuronium]]`;
   }
 
   if (query.includes('sugammadex') || query.includes('bridion')) {
@@ -775,7 +1035,7 @@ function processPharmacyQuery(input) {
     return `### 🔄 ${mono.name} Reversal Agent Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing by Blockade Depth**: ${mono.dosing}
-* **Pharmacokinetics & Warnings**: ${mono.warnings}`;
+* **Pharmacokinetics & Warnings**: ${mono.warnings}[[ref:sugammadex]]`;
   }
 
   if (query.includes('furosemide') || query.includes('lasix') || query.includes('ototoxicity')) {
@@ -783,7 +1043,7 @@ function processPharmacyQuery(input) {
     return `### 💧 ${mono.name} Loop Diuretic Monograph
 * **Mechanism**: ${mono.mechanism}
 * **Dosing**: ${mono.dosing}
-* **Incompatibilities & Ototoxicity Warning**: ${mono.warnings}`;
+* **Incompatibilities & Ototoxicity Warning**: ${mono.warnings}[[ref:furosemide]]`;
   }
 
   if (query.includes('nac') || query.includes('acetylcysteine') || query.includes('paracetamol') || query.includes('acetaminophen')) {
@@ -791,24 +1051,24 @@ function processPharmacyQuery(input) {
     return `### 🛡️ ${mono.name} Antidote Monograph
 * **Mechanism**: ${mono.mechanism}
 * **IV 3-Bag Protocol**: ${mono.dosing}
-* **Anaphylactoid Reaction Warning**: ${mono.warnings}`;
+* **Anaphylactoid Reaction Warning**: ${mono.warnings}[[ref:nac]]`;
   }
 
   // 3. Guideline Queries
   if (query.includes('sepsis') || query.includes('shock') || query.includes('surviving')) {
-    return PHARMACY_KB.guidelines.sepsis;
+    return PHARMACY_KB.guidelines.sepsis + '[[ref:sepsis]]';
   }
 
   if (query.includes('padis') || query.includes('sedation') || query.includes('rass') || query.includes('delirium')) {
-    return PHARMACY_KB.guidelines.padis;
+    return PHARMACY_KB.guidelines.padis + '[[ref:padis]]';
   }
 
   if (query.includes('ards') || query.includes('ventilator') || query.includes('dyssynchrony')) {
-    return PHARMACY_KB.guidelines.ards;
+    return PHARMACY_KB.guidelines.ards + '[[ref:ards]]';
   }
 
   if (query.includes('glucose') || query.includes('glycemic') || query.includes('insulin') || query.includes('sugar')) {
-    return PHARMACY_KB.guidelines.glycemic;
+    return PHARMACY_KB.guidelines.glycemic + '[[ref:glycemic]]';
   }
 
   // Unrecognized or vague prompt fallback -> Options Menu!
@@ -947,7 +1207,8 @@ async function streamAiReply() {
   let frame = 0;
   const paint = () => {
     frame = 0;
-    bubble.innerHTML = renderAiMarkdown(text);
+    bubble.innerHTML = renderAiMarkdown(text.replace(SOURCE_TAG, '').replace(/\[\[ref:[a-zA-Z0-9_]*\]?$/, '')) +
+      (res.headers.get('X-ICU-Source') === 'guide-v2' ? '' : pharmacyReferences(text, true));
     scrollChatToBottom();
   };
 
@@ -972,7 +1233,8 @@ async function streamAiReply() {
 
 function answerOffline(text, note) {
   removeTypingIndicator();
-  let html = formatMarkdownResponse(processPharmacyQuery(text));
+  const reply = processPharmacyQuery(text);
+  let html = formatMarkdownResponse(reply.replace(SOURCE_TAG, '')) + pharmacyReferences(reply, false);
   if (note) html = `<div class="chat-mode-note">${note}</div>` + html;
   appendChatMessage(html, 'bot');
 }
