@@ -178,7 +178,19 @@ test('the privacy policy discloses read aloud when a chat answer sends its text 
   assert.equal(listen, true, 'the chat answer must show a Listen button');
   const tts = site.requests.slice(before).filter(url => url === `${site.origin}/api/tts`);
   assert.ok(tts.length > 0, 'a tap on Listen must send the answer text to /api/tts');
+  const beforeAuto = site.requests.length;
+  await site.evaluate(`(async () => {
+    const toggle = document.getElementById('chatReadToggle');
+    toggle.click();
+    document.getElementById('chatbotInput').value = 'Furosemide dose?';
+    document.getElementById('chatbotSendBtn').click();
+    await ${pause(2300)};
+    toggle.click();
+  })()`);
+  const autoTts = site.requests.slice(beforeAuto).filter(url => url === `${site.origin}/api/tts`);
+  assert.ok(autoTts.length > 0, 'with Read replies on, a new answer must go to /api/tts with no tap');
   const policy = await readPolicyText();
+  assert.match(policy, /If you turn on "Read replies", your browser sends each new answer to our server in the same way, with no tap/);
   assert.match(policy, /Read aloud: Each chat answer has a "Listen" button/);
   assert.match(policy, /sends the answer text to our server/);
   assert.match(policy, /answer text for read aloud/);
