@@ -121,6 +121,22 @@ test('the page loads every Inter weight from 300 to 900 from its own files', asy
   }
 });
 
+// Loads the privacy policy in a frame of the site page and returns the text a reader sees.
+async function readPolicyText() {
+  return site.evaluate(`new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:800px;border:0';
+    frame.onload = () => {
+      const text = frame.contentDocument.body.innerText.replace(/\\s+/g, ' ');
+      frame.remove();
+      resolve(text);
+    };
+    frame.onerror = reject;
+    frame.src = '/privacy-policy.html';
+    document.body.appendChild(frame);
+  })`);
+}
+
 // MDN (Web Speech API, "Speech recognition"): depending on the browser, the audio can go to a server-based recognition service.
 // So when the chat offers dictation, the privacy policy must say that the audio can leave the device.
 test('the privacy policy discloses voice dictation when the chat shows the dictation button', async t => {
@@ -136,19 +152,21 @@ test('the privacy policy discloses voice dictation when the chat shows the dicta
   })()`);
   if (!mic.api) return t.skip('this Chrome has no Web Speech API, so the chat cannot offer dictation');
   assert.equal(mic.shown, true, 'Chrome has the Web Speech API, so the chat must show the dictation button');
-  const policy = await site.evaluate(`new Promise((resolve, reject) => {
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:800px;border:0';
-    frame.onload = () => {
-      const text = frame.contentDocument.body.innerText.replace(/\\s+/g, ' ');
-      frame.remove();
-      resolve(text);
-    };
-    frame.onerror = reject;
-    frame.src = '/privacy-policy.html';
-    document.body.appendChild(frame);
-  })`);
+  const policy = await readPolicyText();
   assert.match(policy, /speech recognition/i);
   assert.match(policy, /online speech service/i);
   assert.match(policy, /audio of your dictation/i);
+});
+
+// The website owner gave these contact values for section 4 on PR 4 (2026-12-14), and the effective date December 14, 2026.
+test('the privacy policy shows the owner contact values and no placeholder text', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  const policy = await readPolicyText();
+  assert.match(policy, /Effective Date: December 14, 2026/);
+  assert.match(policy, /Contact person: Joel Don Untalan/);
+  assert.match(policy, /Email address: jdmuntalan@gmail\.com/);
+  assert.match(policy, /Phone: 09167969913/);
+  assert.doesNotMatch(policy, /to be added by the website owner/i);
+  assert.doesNotMatch(policy, /Postal address/i);
 });
