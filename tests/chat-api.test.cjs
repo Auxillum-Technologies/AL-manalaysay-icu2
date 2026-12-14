@@ -124,7 +124,7 @@ test('POST without an API key returns 503 so the browser falls back offline', as
   const saved = process.env.OPENROUTER_API_KEY;
   delete process.env.OPENROUTER_API_KEY;
   const res = fakeRes();
-  await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'hi' }] }), res);
+  await handler(fakeReq('POST', { messages: [{ role: 'user', content: 'Explain infusion calculations' }] }), res);
   assert.equal(res.statusCode, 503);
   if (saved !== undefined) process.env.OPENROUTER_API_KEY = saved;
 });
@@ -211,7 +211,7 @@ test('offline options menu escapes the user query', () => {
 });
 
 test('offline guide still answers a known question', () => {
-  assert.match(processPharmacyQuery('Is Furosemide compatible with Amiodarone at Y-site?'), /INCOMPATIBLE/);
+  assert.match(processPharmacyQuery('Is Furosemide compatible with Amiodarone at Y-site?'), /INCOMPATIBLE/i);
 });
 
 // ── Jev (TypeSafe) screening gate ──
@@ -307,13 +307,13 @@ const CONVERSATION_LIMIT = Number(
 );
 
 let nextTestAddress = 1;
-async function postWithModelDouble(messages, req) {
+async function postWithModelDouble(messages, req, content = 'ok') {
   process.env.OPENROUTER_API_KEY = 'test-key';
   const realFetch = global.fetch;
   const sent = [];
   global.fetch = async (url, init) => {
     sent.push(JSON.parse(init.body));
-    return new Response(sseBody([{ choices: [{ delta: { content: 'ok' } }] }, '[DONE]']), { status: 200 });
+    return new Response(sseBody([{ choices: [{ delta: { content } }] }, '[DONE]']), { status: 200 });
   };
   try {
     const res = fakeRes();
@@ -450,4 +450,28 @@ test('the conversation sent to the model is capped and keeps the latest question
   assert.ok(total <= CONVERSATION_LIMIT, `conversation sent was ${total} characters`);
   assert.equal(toModel[0].role, 'user');
   assert.equal(toModel[toModel.length - 1].content, messages[messages.length - 1].content);
+});
+
+test('a new question leaves the Y-site follow-up, a drug name continues it', () => {
+  const q = 'Norepinephrine Y-site?';
+  const history = [{content:q}, {content:browser.lineQuestion(q)}];
+  assert.match(history[1].content, /^Which other IV drug/);
+  assert.equal(browser.lineQuestion('What is norepinephrine?', history), null);
+  assert.equal(browser.lineQuestion('Norepi', history), null);
+  assert.equal(browser.lineQuestion('Norepi dose?', history), null);
+  assert.match(browser.lineQuestion('KCl', history), /columns/);
+});
+
+test('short questions work without AI', async () => {
+  for (const [content, expected] of [['What can you do?', /drip calculations/], ['What is MAP?', /mean arterial pressure/], ['What is norepi?', /Norepinephrine/i]]) {
+    const res = fakeRes();
+    await handler(fakeReq('POST', {messages:[{role:'user', content}]}), res);
+    assert.match(res.body, expected);
+    assert.match(processPharmacyQuery(content), expected);
+  }
+});
+
+test('whitespace-only AI output triggers browser fallback', async () => {
+  const {res} = await postWithModelDouble([{role:'user', content:'Explain infusion calculations'}], undefined, '  ');
+  assert.equal(res.statusCode, 502);
 });

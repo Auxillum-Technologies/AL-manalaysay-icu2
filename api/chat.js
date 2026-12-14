@@ -47,12 +47,13 @@ const rateHits = new Map();
 let lastRateSweep = 0;
 let cachedSystemPrompt = null;
 
-let lineQuestion;
+let lineQuestion, simpleChatAnswer;
 function loadKnowledgeBase() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'chatbot.js'), 'utf8');
   const sandbox = { document: { addEventListener() {} } };
   vm.runInNewContext(src + '\n;this.__kb = PHARMACY_KB;', sandbox);
   lineQuestion = sandbox.lineQuestion;
+  simpleChatAnswer = sandbox.simpleChatAnswer;
   return sandbox.__kb;
 }
 
@@ -314,7 +315,7 @@ async function handler(req, res) {
 
   // Reference first: a basic medication question is answered from the guide, with no Jev call and no model call.
   if (!lineQuestion) loadKnowledgeBase();
-  const line = lineQuestion(messages.at(-1).content, messages.slice(0,-1));
+  const line = simpleChatAnswer(messages.at(-1).content) || lineQuestion(messages.at(-1).content, messages.slice(0,-1));
   if (line) return sendPlainText(res, line);
   const reference = bedsideAnswer(messages.at(-1).content) || answerBasicInquiry(messages.at(-1).content);
   if (reference) {
@@ -372,12 +373,19 @@ async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, no-transform');
   res.setHeader('X-Accel-Buffering', 'no');
 
+  let hasText = false;
   try {
-    const stopReason = await pipeModelStream(upstream.body, text => res.write(text));
+    const stopReason = await pipeModelStream(upstream.body, text => {
+      if (!hasText && !text.trim()) return;
+      hasText = true;
+      res.write(text);
+    });
+    if (!hasText) return sendJson(res, 502, { error: 'Empty AI response' });
     if (stopReason === 'length') res.write('\n\n_(Answer cut short. Ask a narrower question for the rest.)_');
   } catch (err) {
     if (!controller.signal.aborted) {
       console.error('[chat] stream failed:', String(err.message).slice(0, 500));
+      if (!hasText) return sendJson(res, 502, { error: 'AI stream failed' });
       res.write('\n\n_(Connection to the AI service was interrupted.)_');
     }
   }

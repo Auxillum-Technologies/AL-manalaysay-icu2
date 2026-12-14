@@ -1692,6 +1692,14 @@ const lineEvidence = {
 };
 
 // NotebookLM extraction, 2026-12-13. See reference/ysite-*.md for limits.
+function simpleChatAnswer(input) {
+  const q = input.toLowerCase().trim().replace(/[?.!]+$/, '').replace(/\s+/g, ' ');
+  if (/^(hi|hello|hey|help|menu|options|who are you|what can you do|what can you help (me )?with|how do i use this)$/.test(q))
+    return 'Hi! I can help with ICU medications, drip calculations and Y-site compatibility. Try “What is norepinephrine?” For a Y-site question, name both IV drugs. Leave out patient identifiers.';
+  if (/^(what is map|what does map stand for|map meaning)$/.test(q))
+    return 'In critical care, MAP stands for mean arterial pressure. It’s the average pressure in the arteries over one heartbeat.';
+}
+
 function lineQuestion(input, history = []) {
   const normalize = s => s.toLowerCase().replace(/[-‐‑–]/g, ' ').replace(/\s+/g, ' ').trim();
   const aliases = {
@@ -1711,7 +1719,8 @@ function lineQuestion(input, history = []) {
   const prior = history.at(-1)?.content || '';
   if (prior.startsWith('Which potassium') && /^(yes|kcl|potassium chloride|k cl)[.!? ]*$/.test(q)) {
     q = normalize(history.at(-2)?.content || '').replace(/\bpotassium\b/g,'potassium chloride');
-  } else if (prior.startsWith('Which other IV drug') && identify(q).length===1 && q.length<35 && !intent.test(q)) {
+  } else if (prior.startsWith('Which other IV drug') && lineDrugs.some((name,i) =>
+    [name.toLowerCase(), ...(aliases[i] || [])].includes(q.replace(/[?.!]+$/, '')) && !identify(normalize(prior)).includes(i))) {
     q = normalize(history.at(-2)?.content || '')+' '+q;
   }
   if (!intent.test(q)) return null;
@@ -1733,8 +1742,10 @@ function lineQuestion(input, history = []) {
 }
 
 function processPharmacyQuery(input) {
+  const simple = simpleChatAnswer(input);
+  if (simple) return simple;
   const query = input.toLowerCase().trim();
-  
+
   if (!query) {
     return generateOptionsMenu('');
   }
@@ -1776,7 +1787,7 @@ function processPharmacyQuery(input) {
 * **Clinical Warning**: ${mono.warnings}[[ref:dobutamine]]`;
   }
 
-  if (query.includes('norepinephrine') || query.includes('levophed') || query.includes('noradrenalin')) {
+  if (/\bnorepi\b/.test(query) || query.includes('norepinephrine') || query.includes('levophed') || query.includes('noradrenalin')) {
     const mono = PHARMACY_KB.monographs.norepinephrine;
     return `### ⚡ ${mono.name} Vasopressor Monograph
 * **Pharmacologic Class**: ${mono.class}
