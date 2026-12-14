@@ -182,6 +182,15 @@ fn not_low_text(drug: &Drug, lab_value: &str, ion: &str) -> Option<String> {
     })
 }
 
+/// A deliberate difference (Android review 2 defect X2, by the F19 rule): a base deficit of 0
+/// gives no result, only this message, also without a weight. There is no deficit to
+/// replace, and the website result card (a full and a half correction of 0 mEq) looks like a
+/// replacement order. A negative base deficit is empty before this (review finding F1).
+fn no_base_deficit_text(base_deficit: &str) -> Option<&'static str> {
+    (js::is_filled(base_deficit) && js::parse_float(base_deficit) == 0.0)
+        .then_some("The base deficit is 0 mEq/L. There is no deficit to replace.")
+}
+
 pub fn bicarb_fields(state: &State) -> Vec<PanelField> {
     vec![
         ("calcWeight", state.weight.clone(), FieldKind::Number),
@@ -216,7 +225,9 @@ pub fn bicarb_page(session: &Session, drug: &Drug) -> Vec<Block> {
             "Base deficit in mEq/L",
         ),
     ];
-    if let Some((full, half)) = calc::bicarb_deficit(&state.base_deficit, &state.weight) {
+    if let Some(text) = no_base_deficit_text(&state.base_deficit) {
+        b.push(Block::notice(Tone::Warning, text));
+    } else if let Some((full, half)) = calc::bicarb_deficit(&state.base_deficit, &state.weight) {
         b.push(Block::Rows {
             title: None,
             rows: vec![

@@ -225,11 +225,13 @@ impl Session {
             FieldKind::Number => text.trim().to_string(),
             FieldKind::DateTime | FieldKind::Select => text.to_string(),
         };
-        field.value = value.clone();
+        let old = std::mem::replace(&mut field.value, value.clone());
         field.text = text.to_string();
         // A deliberate difference (Android review 2 finding F18): a Custom Drip unit change
         // clears the number in that unit, as a heparin mode change clears the dose (F6). The
         // website keeps the number, so 5 mcg/kg/min becomes 5 mg/kg/min (1000 times more).
+        // The same rule holds for the basic formula unit selects (Android review 2 defect
+        // X1): 500 mg becomes 500 g, so 2 tablets become 2000.
         let cleared = match id {
             "customDrugUnit" if value != crate::panels::custom_drip::drug_unit(&self.state) => {
                 self.state.custom_drug_amount.clear();
@@ -239,6 +241,9 @@ impl Session {
                 self.state.dose.clear();
                 Some("calcDose")
             }
+            // The basic numbers live only in the fields, and the select shows the unit in
+            // use (the picked unit, else mg), so the old select value is the old unit.
+            _ if value != old => crate::panels::basic::unit_number_field(id),
             _ => None,
         };
         if let Some(f) = cleared.and_then(|c| self.fields.get_mut(c)) {
