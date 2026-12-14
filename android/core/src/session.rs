@@ -352,10 +352,16 @@ impl Session {
             }
             // setBasicMultiInputs({id: value, ...}): "id=value;id=value".
             "setBasicMultiInputs" => {
-                for pair in arg.split(';') {
-                    if let Some((id, value)) = pair.split_once('=') {
-                        self.set_field(id, value);
-                    }
+                let (units, numbers): (Vec<_>, Vec<_>) = arg
+                    .split(';')
+                    .filter_map(|pair| pair.split_once('='))
+                    .partition(|(id, _)| {
+                        self.fields
+                            .get(*id)
+                            .is_some_and(|f| f.kind == FieldKind::Select)
+                    });
+                for (id, value) in units.into_iter().chain(numbers) {
+                    self.set_field(id, value);
                 }
             }
             // setBasicUnit(key, value): "key=value".

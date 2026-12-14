@@ -68,8 +68,10 @@ The section "Differences from the website" in `android/README.md` has the same l
 - A change of the heparin mode clears the dose (review finding F6).
 - A Custom Drip unit change clears the number in that unit: the drug amount or the dose (Android review 2 finding F18).
 - A basic formula unit change clears the number in that unit, by the F18 rule (Android review 2 defect X1).
+  This includes the Drops per Minute time unit (hours or minutes).
 - A lab value at or above the normal value shows a message and no result, and a lab value of 0 gives no result (Android review 2 finding F19).
-- A Bicarbonate base deficit of 0 shows a message and no result, by the F19 rule (Android review 2 defect X2).
+- A Bicarbonate base deficit of 0 gives no result, by the F19 rule (Android review 2 defect X2).
+  The partial-zero rule applies, so "0" shows no message.
 - The app uses generic drug names, never brand names, also in the export file name and the Fentanyl notice (review finding F7).
 
 ## Consequences

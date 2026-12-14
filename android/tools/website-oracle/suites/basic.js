@@ -94,6 +94,8 @@ const FIELDS = {
 };
 
 const UNIT_SELECTS = ['basicPrescribedUnit', 'basicAvailableUnit', 'basicDosePerKgUnit', 'basicTotalGivenUnit'];
+// The unit selects whose change clears their number in the app (Android review 2 defect X1).
+const CLEARING_SELECTS = [...UNIT_SELECTS, 'basicTimeUnit'];
 
 // The preset buttons of the panel on screen: [{fn, args, pairs: [[id, value], ...], text}].
 function panelPresets(o) {
@@ -132,18 +134,19 @@ exports.scenarios = ({ rng, createOracle }) => {
           ['call', 'setCalcMode', mode], ...typical(fields).slice(0, 1)],
       });
 
-      // Typical values with the formula steps on, for each pair of units. Each mass unit is
-      // picked before the numbers: the app clears a number when its unit changes (Android
-      // review 2 defect X1), so a unit after its number would leave no result to compare.
+      // Typical values with the formula steps on, for each pair of units. Each mass or time
+      // unit is picked before the numbers: the app clears a number when its unit changes
+      // (Android review 2 defect X1), so a unit after its number would leave no result to
+      // compare.
       const units = fields.filter(([id]) => UNIT_SELECTS.includes(id) || id === 'basicTimeUnit' || id === 'basicDropFactor');
       const combos = units.length === 0 ? [[]]
         : units.length === 1 ? units[0][1].map(v => [[units[0][0], v]])
           : units[0][1].flatMap(a => units[1][1].map(b => [[units[0][0], a], [units[1][0], b]]));
       for (const combo of combos) {
-        const first = combo.filter(([id]) => UNIT_SELECTS.includes(id));
+        const first = combo.filter(([id]) => CLEARING_SELECTS.includes(id));
         const steps = [...open(key, mode), ...first.map(([id, v]) => ['set', id, v]),
           ...typical(fields, combo.map(c => c[0]))];
-        for (const [id, v] of combo) if (!UNIT_SELECTS.includes(id)) steps.push(['set', id, v]);
+        for (const [id, v] of combo) if (!CLEARING_SELECTS.includes(id)) steps.push(['set', id, v]);
         steps.push(['call', 'toggleFormulaBreakdown']);
         out.push({ name: `${key} ${mode} formula ${combo.map(c => c.join('=')).join(' ')}`, steps });
       }
@@ -205,6 +208,16 @@ exports.scenarios = ({ rng, createOracle }) => {
   out.push({ name: 'weightDoseBasic dose per kg unit change after the dose',
     steps: [...open('weightDoseBasic', 'doseToRate'), ['set', 'basicDosePerKg', '15'], ['set', 'basicWeight', '20'],
       ['set', 'basicDosePerKgUnit', 'mcg']] });
+  // The time unit (hours to minutes): the website gives 2500 gtt/min in place of about 41.7.
+  const drops = [...open('dropRate', 'doseToRate'), ['set', 'basicTotalVol', '1000'], ['set', 'basicDropFactor', '20'],
+    ['set', 'basicTimeVal', '8']];
+  out.push({ name: 'dropRate time unit change after the time',
+    steps: [...drops, ['set', 'basicTimeUnit', 'minutes'], ['call', 'toggleFormulaBreakdown']] });
+  out.push({ name: 'dropRate same time unit keeps the time',
+    steps: [...drops, ['set', 'basicTimeUnit', 'hours']] });
+  out.push({ name: 'dropRate time unit after a mode change is hours again',
+    steps: [...open('dropRate', 'doseToRate'), ['set', 'basicTimeUnit', 'minutes'], ['call', 'setCalcMode', 'rateToDose'],
+      ['call', 'setCalcMode', 'doseToRate'], ['set', 'basicTimeVal', '8'], ['set', 'basicTimeUnit', 'hours']] });
   out.push({ name: 'weightDoseBasic total dose unit change after the dose',
     steps: [...open('weightDoseBasic', 'rateToDose'), ['set', 'basicTotalGivenDose', '300'], ['set', 'basicWeight', '20'],
       ['set', 'basicTotalGivenUnit', 'g']] });

@@ -42,6 +42,7 @@ pub(crate) fn unit_number_field(select_id: &str) -> Option<&'static str> {
         "basicAvailableUnit" => Some("basicAvailableDose"),
         "basicDosePerKgUnit" => Some("basicDosePerKg"),
         "basicTotalGivenUnit" => Some("basicTotalGivenDose"),
+        "basicTimeUnit" => Some("basicTimeVal"),
         _ => None,
     }
 }

@@ -190,9 +190,11 @@ The tests for the two defects that its fixes found outside their scope (X1 and X
   The flow rate stays, because it is in mL/hr in each dose unit.
   The website keeps the number: 5 mcg/kg/min becomes 5 mg/kg/min, and the flow rate becomes 5250 mL/hr in place of 5.25 mL/hr.
 - A basic formula unit change clears the number in that unit, by the F18 rule (Android review 2 defect X1).
-  This applies to the prescribed dose, the available dose, the dose per kilogram, and the total given dose.
+  This applies to the prescribed dose, the available dose, the dose per kilogram, the total given dose, and the Drops per Minute infusion time (hours or minutes).
   A pick of the unit that is already in use keeps the number.
+  A time preset, for example "8 hrs", sets the unit first and then the time, so it keeps its time.
   The website keeps the number: 500 mg becomes 500 g, and 250 mg tablets give 2000 tablets in place of 2.
+  For the time, 8 hours becomes 8 minutes, and 1000 mL at 20 gtt/mL gives 2500 gtt/min in place of about 41.7 gtt/min.
 - A lab value at or above the normal value shows a message and no result (Android review 2 finding F19).
   The normal value is 4 mEq/L for K⁺ and 140 mEq/L for Na⁺.
   The message is, for example, "The K⁺ level is at or above the normal value of 4 mEq/L. There is no deficit to replace."
@@ -201,8 +203,9 @@ The tests for the two defects that its fixes found outside their scope (X1 and X
 - A lab value of 0 gives no result, as a weight of 0 does (Android review 2 finding F19).
   The partial-zero rule applies, so "0" shows no message.
   The website calculates with 0: K⁺ 0 mEq/L at 70 kg gives "K⁺ Deficit 84 mEq".
-- A Bicarbonate base deficit of 0 shows a message and no result, by the F19 rule (Android review 2 defect X2).
-  The message is "The base deficit is 0 mEq/L. There is no deficit to replace."
+- A Bicarbonate base deficit of 0 gives no result, by the F19 rule (Android review 2 defect X2).
+  The partial-zero rule applies, so "0" or "0.0" shows no message.
+  Another 0, for example "0e0", shows the message "The base deficit is 0 mEq/L. There is no deficit to replace."
   The message shows also without a weight.
   The website shows "Full Correction 0 mEq" and "Half Correction 0 mEq".
 - The app uses generic drug names, never brand names (review finding F7).

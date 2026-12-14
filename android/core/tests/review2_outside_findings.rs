@@ -11,9 +11,12 @@
 //! - Liquids: (250 mg ÷ 125 mg) × 5 mL = 10 mL. With 125 g: (250 ÷ 125000) × 5 = 0.01 mL.
 //! - Injections: (500 mg ÷ 1000 mg) × 10 mL = 5 mL.
 //! - Weight-Based Dosing: 15 mg/kg × 20 kg = 300 mg. 300 mg ÷ 20 kg = 15 mg/kg.
+//! - Drops per Minute: gtt/min = (volume mL × drop factor gtt/mL) ÷ time in minutes.
+//!   1000 mL × 20 gtt/mL ÷ (8 × 60) min = 41.7 gtt/min. With 8 minutes: 2500 gtt/min.
 //! - Bicarbonate: full correction = base deficit × kg × 0.3, half correction = full ÷ 2.
 //!   5 mEq/L at 70 kg: 5 × 70 × 0.3 = 105 mEq, half 52.5 mEq. A base deficit of 0 is no
-//!   deficit: 0 × 70 × 0.3 = 0 mEq.
+//!   deficit: 0 × 70 × 0.3 = 0 mEq. The partial-zero rule of F19 (limits.rs): text of only
+//!   "0" and at most one "." shows no message, because the user may still be typing.
 
 use icudrip_core::session::Session;
 use icudrip_core::view::page_lines;
@@ -253,6 +256,101 @@ fn x1_a_unit_change_with_an_empty_number_changes_only_the_unit() {
     assert_eq!(s.field("basicAvailableDose"), Some("250"));
 }
 
+fn drops_8_hours() -> Session {
+    play(
+        "dropRate",
+        &[
+            Set("basicTotalVol", "1000"),
+            Set("basicDropFactor", "20"),
+            Set("basicTimeVal", "8"),
+        ],
+    )
+}
+
+/// The drop rate in gtt/min of 1000 mL at 20 gtt/mL over `hours`, with one decimal.
+fn drop_rate_1000_ml(hours: f64) -> String {
+    format!("{:.1}", 1000.0 * 20.0 / (hours * 60.0))
+}
+
+#[test]
+fn x1_a_time_unit_change_clears_the_time() {
+    // Defect case: minutes kept "8" and showed 2500 gtt/min in place of about 41.7.
+    let mut s = drops_8_hours();
+    let l = lines(&s);
+    assert_eq!(
+        after(&l, "Gravity Infusion Drop Rate"),
+        Some(drop_rate_1000_ml(8.0).as_str()),
+        "{l:?}"
+    );
+    pick(&mut s, "basicTimeUnit", "minutes");
+    assert_eq!(s.field("basicTimeUnit"), Some("minutes"));
+    assert_eq!(s.field("basicTimeVal"), Some(""));
+    let l = lines(&s);
+    assert!(!has(&l, "Gravity Infusion Drop Rate"), "{l:?}");
+    assert!(!l.iter().any(|x| x.contains("2500")), "{l:?}");
+    assert_eq!(s.field("basicTotalVol"), Some("1000"));
+    assert_eq!(s.field("basicDropFactor"), Some("20"));
+}
+
+#[test]
+fn x1_the_same_time_unit_keeps_the_time() {
+    let mut s = drops_8_hours();
+    pick(&mut s, "basicTimeUnit", "hours");
+    assert_eq!(s.field("basicTimeVal"), Some("8"));
+    assert_eq!(
+        after(&lines(&s), "Gravity Infusion Drop Rate"),
+        Some(drop_rate_1000_ml(8.0).as_str())
+    );
+}
+
+#[test]
+fn x1_each_time_preset_sets_its_time_in_hours_from_each_unit() {
+    for start in ["hours", "minutes"] {
+        for (hours, text) in [
+            ("1", "1 hr"),
+            ("2", "2 hrs"),
+            ("4", "4 hrs"),
+            ("6", "6 hrs"),
+            ("8", "8 hrs"),
+            ("12", "12 hrs"),
+        ] {
+            let mut s = play(
+                "dropRate",
+                &[
+                    Set("basicTotalVol", "1000"),
+                    Set("basicDropFactor", "20"),
+                    Call("setBasicInput", &format!("basicTimeUnit={start}")),
+                    Set("basicTimeVal", "30"),
+                ],
+            );
+            // The preset that the page shows with this text.
+            let page = s.page();
+            let action = page
+                .iter()
+                .find_map(|b| match b {
+                    icudrip_core::view::Block::Choices(options) => options
+                        .iter()
+                        .find(|o| {
+                            o.action.name == "setBasicMultiInputs" && o.lines == [text.to_string()]
+                        })
+                        .map(|o| o.action.clone()),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("no preset {text}"));
+            assert!(s.act(&action.name, &action.arg), "{text}");
+            assert_eq!(s.field("basicTimeVal"), Some(hours), "{start} {text}");
+            assert_eq!(s.field("basicTimeUnit"), Some("hours"), "{start} {text}");
+            let l = lines(&s);
+            let expected = drop_rate_1000_ml(hours.parse().unwrap());
+            assert_eq!(
+                after(&l, "Gravity Infusion Drop Rate"),
+                Some(expected.as_str()),
+                "{start} {text}\n{l:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn x1_parity_still_checks_a_basic_result_for_each_unit() {
     // The basic suite typed each number before its unit. The X1 rule then clears that number,
@@ -260,14 +358,17 @@ fn x1_parity_still_checks_a_basic_result_for_each_unit() {
     // website result that the app shows, for each unit.
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/basic.jsonl");
     let text = std::fs::read_to_string(path).expect("basic.jsonl");
+    let mass: &[&str] = &["mg", "mcg", "g"];
     let selects = [
-        ("basicPrescribedUnit", "Calculated Result:"),
-        ("basicAvailableUnit", "Calculated Result:"),
-        ("basicDosePerKgUnit", "Calculated Result:"),
-        ("basicTotalGivenUnit", "Calculated Result:"),
+        ("basicPrescribedUnit", mass),
+        ("basicAvailableUnit", mass),
+        ("basicDosePerKgUnit", mass),
+        ("basicTotalGivenUnit", mass),
+        ("basicTimeUnit", &["hours", "minutes"]),
     ];
-    for (select, result) in selects {
-        for unit in ["mg", "mcg", "g"] {
+    let result = "Calculated Result:";
+    for (select, units) in selects {
+        for &unit in units {
             let checked = text.lines().any(|line| {
                 let sc: serde_json::Value = serde_json::from_str(line).expect("json");
                 let sets_unit = sc["steps"].as_array().is_some_and(|steps| {
@@ -306,9 +407,24 @@ fn x2_a_base_deficit_still_gives_both_corrections() {
 }
 
 #[test]
-fn x2_a_base_deficit_of_0_shows_a_message_and_no_result() {
+fn x2_a_partial_zero_base_deficit_shows_no_result_and_no_message() {
     // Defect case: 0 mEq/L at 70 kg showed "Full Correction 0 mEq, Half Correction 0 mEq".
-    for bd in ["0", "0.0", "00", ".0"] {
+    // A partial zero shows no message, as a lab value of 0 (F19): the user may be typing 0.5.
+    for bd in ["0", "0.", ".0", "00", "0.0"] {
+        let l = lines(&play(
+            "bicarb",
+            &[Set("calcWeight", "70"), Set("calcBaseDeficit", bd)],
+        ));
+        assert!(!has(&l, NO_BASE_DEFICIT), "{bd}: message shows\n{l:?}");
+        for label in ["Full Correction", "Half Correction", "0 mEq"] {
+            assert!(!has(&l, label), "{bd}: {label} shows\n{l:?}");
+        }
+    }
+}
+
+#[test]
+fn x2_another_zero_shows_a_message_and_no_result() {
+    for bd in ["0e0", "0e5", "0.0e1"] {
         let l = lines(&play(
             "bicarb",
             &[Set("calcWeight", "70"), Set("calcBaseDeficit", bd)],
@@ -323,7 +439,7 @@ fn x2_a_base_deficit_of_0_shows_a_message_and_no_result() {
 #[test]
 fn x2_the_message_shows_also_without_a_weight() {
     // As the F19 message: there is nothing to replace at any weight.
-    let l = lines(&play("bicarb", &[Set("calcBaseDeficit", "0")]));
+    let l = lines(&play("bicarb", &[Set("calcBaseDeficit", "0e0")]));
     assert!(has(&l, NO_BASE_DEFICIT), "{l:?}");
 }
 
@@ -331,7 +447,7 @@ fn x2_the_message_shows_also_without_a_weight() {
 fn x2_the_message_comes_after_the_fields_and_before_the_note() {
     let l = lines(&play(
         "bicarb",
-        &[Set("calcWeight", "70"), Set("calcBaseDeficit", "0")],
+        &[Set("calcWeight", "70"), Set("calcBaseDeficit", "0e0")],
     ));
     let msg = l
         .iter()
@@ -350,7 +466,7 @@ fn x2_the_message_comes_after_the_fields_and_before_the_note() {
 fn x2_a_number_replaces_the_message() {
     let mut s = play(
         "bicarb",
-        &[Set("calcWeight", "70"), Set("calcBaseDeficit", "0")],
+        &[Set("calcWeight", "70"), Set("calcBaseDeficit", "0e0")],
     );
     assert!(s.set_field("calcBaseDeficit", "5"));
     let l = lines(&s);

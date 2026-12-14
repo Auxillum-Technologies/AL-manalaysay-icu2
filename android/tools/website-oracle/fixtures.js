@@ -189,19 +189,22 @@ const BASIC_UNIT_FIELDS = {
   basicAvailableUnit: 'basicAvailableDose',
   basicDosePerKgUnit: 'basicDosePerKg',
   basicTotalGivenUnit: 'basicTotalGivenDose',
+  basicTimeUnit: 'basicTimeVal',
 };
 
 // The steps with the number of a basic formula unit select cleared after each change of that
-// unit. openCalculator starts each select with mg. A mode change keeps the picked unit
-// (app.js setBasicUnit), so it is not a change.
+// unit. openCalculator starts each mass unit select with mg, and the time unit with hours. A
+// mode change keeps the picked mass unit (app.js setBasicUnit), so it is not a change. A mode
+// change puts the time unit back to hours (the panel render), and the time field is empty.
 function withBasicNumberCleared(steps) {
   const out = [];
   let units = {};
   for (const st of steps) {
     out.push(st);
     if (st[0] === 'call' && st[1] === 'openCalculator') units = {};
+    if (st[0] === 'call' && st[1] === 'setCalcMode') delete units.basicTimeUnit;
     if (st[0] !== 'set' || !(st[1] in BASIC_UNIT_FIELDS)) continue;
-    if (st[2] !== (units[st[1]] || 'mg')) {
+    if (st[2] !== (units[st[1]] || (st[1] === 'basicTimeUnit' ? 'hours' : 'mg'))) {
       out.push(['set', BASIC_UNIT_FIELDS[st[1]], '']);
       units[st[1]] = st[2];
     }
