@@ -158,6 +158,32 @@ test('the privacy policy discloses voice dictation when the chat shows the dicta
   assert.match(policy, /audio of your dictation/i);
 });
 
+// The policy must name every chat feature that sends text off the device (review finding F1 on PR 4).
+// The oracle is the request that the browser makes: a tap on Listen sends the answer text to /api/tts.
+test('the privacy policy discloses read aloud when a chat answer sends its text to the server', async t => {
+  if (skipReason) return t.skip(skipReason);
+  await openChat();
+  const before = site.requests.length;
+  const listen = await site.evaluate(`(async () => {
+    document.getElementById('chatbotInput').value = 'Furosemide dose?';
+    document.getElementById('chatbotSendBtn').click();
+    await ${pause(1500)};
+    const buttons = [...document.querySelectorAll('#chatbotMessages .read-controls button')];
+    const button = buttons[buttons.length - 1];
+    if (!button) return false;
+    button.click();
+    await ${pause(800)};
+    return true;
+  })()`);
+  assert.equal(listen, true, 'the chat answer must show a Listen button');
+  const tts = site.requests.slice(before).filter(url => url === `${site.origin}/api/tts`);
+  assert.ok(tts.length > 0, 'a tap on Listen must send the answer text to /api/tts');
+  const policy = await readPolicyText();
+  assert.match(policy, /Read aloud: Each chat answer has a "Listen" button/);
+  assert.match(policy, /sends the answer text to our server/);
+  assert.match(policy, /answer text for read aloud/);
+});
+
 // The website owner gave these contact values for section 4 on PR 4 (2026-12-14), and the effective date December 14, 2026.
 test('the privacy policy shows the owner contact values and no placeholder text', async t => {
   if (skipReason) return t.skip(skipReason);

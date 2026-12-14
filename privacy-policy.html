@@ -57,7 +57,7 @@
   <p>Vercel Inc. hosts the website.
   When your browser asks for a page, Vercel receives the information that every web request carries: your IP address, the address of the page, your browser type, and the time.
   Vercel can keep this information in its request logs.
-  Our server code runs on Vercel's servers, so Vercel's servers also process the chat messages (1.3) and the connector inputs (1.4) while our code handles them.
+  Our server code runs on Vercel's servers, so Vercel's servers also process the chat messages and the answer text for read aloud (1.3), and the connector inputs (1.4), while our code handles them.
   Our code does not store these messages or inputs.
   Vercel's <a href="https://vercel.com/legal/privacy-policy" rel="noopener">privacy policy</a> describes how Vercel handles this information.</p>
 
@@ -91,6 +91,15 @@
       The text goes to our server only when you send the question, as for a typed question.</li>
     <li>Do not say patient names, record numbers, or other patient identifiers when you dictate.</li>
   </ul>
+  <p>Read aloud:</p>
+  <ul>
+    <li>Each chat answer has a "Listen" button.
+      When you tap it, your browser sends the answer text to our server in parts of at most 240 characters.</li>
+    <li>Our server runs on Vercel and changes the text into audio.
+      It does not save the text or the audio.
+      Hugging Face supplies only the voice model files to our server. It does not receive the text.</li>
+    <li>If our server cannot make the audio, your browser reads the answer with a voice on your device only.</li>
+  </ul>
   <p>What we keep:</p>
   <ul>
     <li>Our server does not save your chat.
@@ -123,7 +132,7 @@
       <tr><th>Recipient</th><th>What it receives</th><th>Why</th></tr>
     </thead>
     <tbody>
-      <tr><td>Vercel Inc.</td><td>Request information for every page and API request (IP address, page address, browser type, time). Its servers also process the chat messages and connector inputs while our code handles them. Our code does not store them.</td><td>Hosts the website and the server code</td></tr>
+      <tr><td>Vercel Inc.</td><td>Request information for every page and API request (IP address, page address, browser type, time). Its servers also process the chat messages, the answer text for read aloud, and connector inputs while our code handles them. Our code does not store them.</td><td>Hosts the website and the server code</td></tr>
       <tr><td>OpenRouter, Inc. and the AI model provider it selects</td><td>Chat questions and earlier chat messages, the app's drug reference data, and the website name and address</td><td>Writes the AI answers</td></tr>
       <tr><td>TypeSafe AI (only when screening is turned on)</td><td>The latest chat question and part of the previous answer</td><td>Checks the topic and flags emergencies</td></tr>
       <tr><td>The online speech service that your browser uses (only if you use voice dictation and your browser does not do speech recognition on your device)</td><td>The audio of your dictation</td><td>Changes your speech into text</td></tr>
