@@ -109,7 +109,7 @@ Commit hashes refer to the `main` branch of the ICU Drip repository.
 - Owner decisions: a weight and a dose without an identifier may go to an AI tool, the website may count use without cookies, and the sponsor may receive those usage events.
 - Owner decision: version 0.1 of the Android app has no internet permission, and a later version may add a signed drug-data download.
 - Owner decision: the Android dosing table export goes through the Android share menu, which the user starts.
-- `privacy-policy.html` today describes only the offline app, so the website chat, the AI tools, and any usage counting need a policy change before or with their release.
+- `privacy-policy.html` describes the offline apps, the website chat, and the AI assistant connector, so any usage counting needs a policy change before or with its release.
 
 ### Reviewed, neutral, and honest clinical content
 
