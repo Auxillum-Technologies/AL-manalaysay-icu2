@@ -32,6 +32,9 @@
 // - A Custom Drip unit change clears the number in that unit (Android review 2 finding F18):
 //   a drug unit change clears the drug amount, and a dose unit change clears the dose. The
 //   app page is the website page with that field cleared after each change.
+// - A basic formula unit change clears the number in that unit (Android review 2 defect X1),
+//   by the F18 rule. The app page is the website page with that field cleared after each
+//   change.
 // - A suite can give a scenario `appEdits`, a list of functions `edit(page, oracle, steps)`,
 //   each with a `reason`. Each gets the app page so far and the app steps, and returns the
 //   page that the app must show, made from the website page with an independent rule, or
@@ -103,6 +106,7 @@ const HEPARIN_REASON = 'Android 0.1 review finding F6: a heparin mode change cle
 const ZERO_LAB_REASON = 'Android review 2 finding F19: a lab value of 0 gives no result';
 const IVF_KEPT_REASON = 'Android review 2 finding F17: a patient type change keeps the IVF volume';
 const CUSTOM_UNIT_REASON = 'Android review 2 finding F18: a Custom Drip unit change clears the number in that unit';
+const BASIC_UNIT_REASON = 'Android review 2 defect X1: a basic formula unit change clears the number in that unit';
 
 // The steps with each negative number ("-0" included) outside POSITIVE_FIELDS typed as an
 // empty field.
@@ -179,6 +183,35 @@ function withCustomDripNumberCleared(steps) {
   return out;
 }
 
+// The number field of each basic formula unit select.
+const BASIC_UNIT_FIELDS = {
+  basicPrescribedUnit: 'basicPrescribedDose',
+  basicAvailableUnit: 'basicAvailableDose',
+  basicDosePerKgUnit: 'basicDosePerKg',
+  basicTotalGivenUnit: 'basicTotalGivenDose',
+  basicTimeUnit: 'basicTimeVal',
+};
+
+// The steps with the number of a basic formula unit select cleared after each change of that
+// unit. openCalculator starts each mass unit select with mg, and the time unit with hours. A
+// mode change keeps the picked mass unit (app.js setBasicUnit), so it is not a change. A mode
+// change puts the time unit back to hours (the panel render), and the time field is empty.
+function withBasicNumberCleared(steps) {
+  const out = [];
+  let units = {};
+  for (const st of steps) {
+    out.push(st);
+    if (st[0] === 'call' && st[1] === 'openCalculator') units = {};
+    if (st[0] === 'call' && st[1] === 'setCalcMode') delete units.basicTimeUnit;
+    if (st[0] !== 'set' || !(st[1] in BASIC_UNIT_FIELDS)) continue;
+    if (st[2] !== (units[st[1]] || (st[1] === 'basicTimeUnit' ? 'hours' : 'mg'))) {
+      out.push(['set', BASIC_UNIT_FIELDS[st[1]], '']);
+      units[st[1]] = st[2];
+    }
+  }
+  return out;
+}
+
 function play(scenario) {
   const { o, steps } = playSteps(scenario.steps);
   const site = record(scenario, o);
@@ -191,7 +224,7 @@ function play(scenario) {
   }
   for (const [rule, reason] of [[withoutNegative, NEGATIVE_REASON], [withHeparinDoseCleared, HEPARIN_REASON],
     [withoutZeroLab, ZERO_LAB_REASON], [withIvfVolumeKept, IVF_KEPT_REASON],
-    [withCustomDripNumberCleared, CUSTOM_UNIT_REASON]]) {
+    [withCustomDripNumberCleared, CUSTOM_UNIT_REASON], [withBasicNumberCleared, BASIC_UNIT_REASON]]) {
     const next = rule(appSteps);
     if (JSON.stringify(next) !== JSON.stringify(appSteps)) {
       reasons.push(reason);
@@ -230,4 +263,5 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { rng, play, withoutNegative, withoutZeroLab, withIvfVolumeKept, withCustomDripNumberCleared };
+module.exports = { rng, play, withoutNegative, withoutZeroLab, withIvfVolumeKept, withCustomDripNumberCleared,
+  withBasicNumberCleared };

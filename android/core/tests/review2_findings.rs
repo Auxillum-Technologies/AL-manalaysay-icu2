@@ -336,13 +336,14 @@ fn f16_the_reverse_mode_table_uses_the_calculated_dose_per_kg() {
 
 #[test]
 fn f16_the_reverse_mode_table_follows_the_total_dose_unit() {
-    // 300 mcg at 20 kg: 15 mcg/kg. At 10 kg: 150 mcg = 0.15 mg.
+    // 300 mcg at 20 kg: 15 mcg/kg. At 10 kg: 150 mcg = 0.15 mg. The unit goes before the
+    // dose: a unit change clears the dose in that unit (Android review 2 defect X1).
     let s = play(
         "weightDoseBasic",
         &[
             Call("setCalcMode", "rateToDose"),
-            Set("basicTotalGivenDose", "300"),
             Set("basicTotalGivenUnit", "mcg"),
+            Set("basicTotalGivenDose", "300"),
             Set("basicWeight", "20"),
         ],
     );

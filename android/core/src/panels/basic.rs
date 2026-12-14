@@ -35,6 +35,18 @@ fn unit_select(id: &'static str, unit: &str) -> PanelField {
     (id, v.to_string(), FieldKind::Select)
 }
 
+/// The number field of a basic formula unit select, or None for another field.
+pub(crate) fn unit_number_field(select_id: &str) -> Option<&'static str> {
+    match select_id {
+        "basicPrescribedUnit" => Some("basicPrescribedDose"),
+        "basicAvailableUnit" => Some("basicAvailableDose"),
+        "basicDosePerKgUnit" => Some("basicDosePerKg"),
+        "basicTotalGivenUnit" => Some("basicTotalGivenDose"),
+        "basicTimeUnit" => Some("basicTimeVal"),
+        _ => None,
+    }
+}
+
 fn number(id: &'static str) -> PanelField {
     (id, String::new(), FieldKind::Number)
 }

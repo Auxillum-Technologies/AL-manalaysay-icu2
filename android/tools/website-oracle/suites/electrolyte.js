@@ -57,6 +57,32 @@ function appLabNotLow(page, o, steps) {
 }
 appLabNotLow.reason = 'Android review 2 finding F19: a lab value at or above normal gives a message and no result';
 
+// App rule (Android review 2 defect X2, by the F19 rule): a base deficit of 0 is no deficit,
+// so it gives no result. The website shows a full and a half correction of 0 mEq. As for a
+// lab value of 0, a partial zero (only "0" and at most one ".") shows no message. Another 0
+// ("0e0") shows a message after the fields in place of the correction rows, also without a
+// weight. A negative value is the F1 rule's (withoutNegative makes it empty first).
+function appNoBaseDeficit(page, o, steps) {
+  let bd = '';
+  for (const st of steps) {
+    if (st[0] === 'call' && st[1] === 'openCalculator') bd = '';
+    if (st[0] === 'set' && st[1] === 'calcBaseDeficit') bd = st[2];
+  }
+  // A browser number input keeps only a valid number, so the base deficit is read as one.
+  const text = bd.trim();
+  const value = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(text) ? Number(text) : NaN;
+  if (!Object.is(value, 0)) return null;
+  const lines = page.lines;
+  // The last field of the panel: its title, then its suffix.
+  const lastField = lines.indexOf('Base Deficit');
+  if (lastField < 0) throw new Error('bicarb: base deficit field not found');
+  const partialZero = /^[0.]+$/.test(text) && text.split('.').length <= 2;
+  const message = partialZero ? [] : ['The base deficit is 0 mEq/L. There is no deficit to replace.'];
+  // The note of the drug is the last line.
+  return { ...page, lines: [...lines.slice(0, lastField + 2), ...message, lines[lines.length - 1]] };
+}
+appNoBaseDeficit.reason = 'Android review 2 defect X2: a base deficit of 0 gives a message and no result';
+
 exports.scenarios = ({ rng }) => {
   const r = rng(11122026);
   const out = [{ name: 'streptokinase protocols', steps: [['call', 'openCalculator', 'streptokinase']] }];
@@ -78,6 +104,7 @@ exports.scenarios = ({ rng }) => {
       name: `bicarb #${i}`,
       steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', r.pick(weights)],
         ['set', 'calcBaseDeficit', r.pick(['', '0', '5', '12.5', '-3'])]],
+      appEdits: [appNoBaseDeficit],
     });
   }
 
@@ -87,6 +114,16 @@ exports.scenarios = ({ rng }) => {
       ['set', 'calcIvfVol', '500']] });
   out.push({ name: 'sodium 350 kg shows the weight warning',
     steps: [['call', 'openCalculator', 'sodium'], ['set', 'calcWeight', '350'], ['set', 'calcLabValue', '128.5']] });
+  // A base deficit of 0 without a weight, and other spellings of 0 (defect X2). A partial zero
+  // shows no message; "0e0" shows the message.
+  out.push({ name: 'bicarb base deficit 0 without a weight', appEdits: [appNoBaseDeficit],
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcBaseDeficit', '0']] });
+  out.push({ name: 'bicarb base deficit 0.0 at 70 kg', appEdits: [appNoBaseDeficit],
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', '70'], ['set', 'calcBaseDeficit', '0.0']] });
+  out.push({ name: 'bicarb base deficit 0e0 at 70 kg', appEdits: [appNoBaseDeficit],
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', '70'], ['set', 'calcBaseDeficit', '0e0']] });
+  out.push({ name: 'bicarb base deficit 0e0 without a weight', appEdits: [appNoBaseDeficit],
+    steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcBaseDeficit', '0e0']] });
   out.push({ name: 'bicarb 350 kg shows the weight warning',
     steps: [['call', 'openCalculator', 'bicarb'], ['set', 'calcWeight', '350'], ['set', 'calcBaseDeficit', '5']] });
   out.push({ name: 'bicarb -2 kg shows the weight message',

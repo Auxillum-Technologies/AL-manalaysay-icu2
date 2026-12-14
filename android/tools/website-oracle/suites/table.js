@@ -277,17 +277,19 @@ exports.scenarios = ({ rng, createOracle }) => {
   // Basic formula tables.
   add('tabletCalc default', 'tabletCalc');
   add('tabletCalc 500 mg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '500']]);
-  add('tabletCalc 300 mcg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '300'], ['set', 'basicAvailableUnit', 'mcg']]);
-  add('tabletCalc 0.5 g/tab', 'tabletCalc', [['set', 'basicAvailableDose', '0.5'], ['set', 'basicAvailableUnit', 'g']]);
+  // Each unit is picked before its number: the app clears a number when its unit changes
+  // (Android review 2 defect X1), so a unit after its number would leave no table to compare.
+  add('tabletCalc 300 mcg/tab', 'tabletCalc', [['set', 'basicAvailableUnit', 'mcg'], ['set', 'basicAvailableDose', '300']]);
+  add('tabletCalc 0.5 g/tab', 'tabletCalc', [['set', 'basicAvailableUnit', 'g'], ['set', 'basicAvailableDose', '0.5']]);
   // Unit conversions with float noise (1.005 g = 1004.9999999999999 mg).
-  add('tabletCalc 1.005 g/tab', 'tabletCalc', [['set', 'basicAvailableDose', '1.005'], ['set', 'basicAvailableUnit', 'g']]);
-  add('tabletCalc 0.07 mcg/tab', 'tabletCalc', [['set', 'basicAvailableDose', '0.07'], ['set', 'basicAvailableUnit', 'mcg']]);
+  add('tabletCalc 1.005 g/tab', 'tabletCalc', [['set', 'basicAvailableUnit', 'g'], ['set', 'basicAvailableDose', '1.005']]);
+  add('tabletCalc 0.07 mcg/tab', 'tabletCalc', [['set', 'basicAvailableUnit', 'mcg'], ['set', 'basicAvailableDose', '0.07']]);
   add('liquidCalc default', 'liquidCalc');
   add('liquidCalc 250 mg / 10 mL', 'liquidCalc', [['set', 'basicAvailableDose', '250'], ['set', 'basicAvailVol', '10']]);
   add('liquidCalc order in g', 'liquidCalc', [['set', 'basicPrescribedUnit', 'g']]);
-  add('liquidCalc order in mcg, stock 0.5 g', 'liquidCalc', [['set', 'basicPrescribedUnit', 'mcg'], ['set', 'basicAvailableDose', '0.5'], ['set', 'basicAvailableUnit', 'g']]);
+  add('liquidCalc order in mcg, stock 0.5 g', 'liquidCalc', [['set', 'basicPrescribedUnit', 'mcg'], ['set', 'basicAvailableUnit', 'g'], ['set', 'basicAvailableDose', '0.5']]);
   add('injectionCalc default', 'injectionCalc');
-  add('injectionCalc g and g', 'injectionCalc', [['set', 'basicPrescribedUnit', 'g'], ['set', 'basicAvailableDose', '1'], ['set', 'basicAvailableUnit', 'g'], ['set', 'basicAvailVol', '4']]);
+  add('injectionCalc g and g', 'injectionCalc', [['set', 'basicPrescribedUnit', 'g'], ['set', 'basicAvailableUnit', 'g'], ['set', 'basicAvailableDose', '1'], ['set', 'basicAvailVol', '4']]);
   add('injectionCalc 500 mg / 4 mL', 'injectionCalc', [['set', 'basicAvailableDose', '500'], ['set', 'basicAvailVol', '4']]);
   add('ivFlowRate default', 'ivFlowRate');
   add('ivFlowRate 750 mL', 'ivFlowRate', [['set', 'basicTotalVol', '750']]);
@@ -295,8 +297,8 @@ exports.scenarios = ({ rng, createOracle }) => {
   add('dropRate 1000 mL 60 gtt/mL', 'dropRate', [['set', 'basicTotalVol', '1000'], ['set', 'basicDropFactor', '60']]);
   add('dropRate 15 gtt/mL', 'dropRate', [['set', 'basicDropFactor', '15']]);
   add('weightDoseBasic default', 'weightDoseBasic');
-  add('weightDoseBasic 10 mcg/kg', 'weightDoseBasic', [['set', 'basicDosePerKg', '10'], ['set', 'basicDosePerKgUnit', 'mcg']]);
-  add('weightDoseBasic 0.5 g/kg', 'weightDoseBasic', [['set', 'basicDosePerKg', '0.5'], ['set', 'basicDosePerKgUnit', 'g']]);
+  add('weightDoseBasic 10 mcg/kg', 'weightDoseBasic', [['set', 'basicDosePerKgUnit', 'mcg'], ['set', 'basicDosePerKg', '10']]);
+  add('weightDoseBasic 0.5 g/kg', 'weightDoseBasic', [['set', 'basicDosePerKgUnit', 'g'], ['set', 'basicDosePerKg', '0.5']]);
   add('weightDoseBasic 2.5 mg/kg', 'weightDoseBasic', [['set', 'basicDosePerKg', '2.5']]);
   return out;
 };

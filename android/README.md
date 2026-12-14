@@ -137,6 +137,7 @@ The ADR (`docs/adr/0001-android-app-in-rust-with-slint.md`) has the same list.
 Each difference that changes a page has an "app" record in the parity fixtures or a core test, and the test fails if the app goes back to the website behavior.
 The tests for the Android 0.1 review findings are in `android/core/tests/review_findings.rs`, `android/app/src/export.rs`, and `android/app/src/lib.rs`.
 The tests for the second Android review (findings F16 to F20) are in `android/core/tests/review2_findings.rs`.
+The tests for the two defects that its fixes found outside their scope (X1 and X2) are in `android/core/tests/review2_outside_findings.rs`.
 
 - Volumes use mL, never cc.
   A unit that then says the same unit twice, for example "cc/hr (mL/hr)", shows once as "mL/hr".
@@ -188,6 +189,12 @@ The tests for the second Android review (findings F16 to F20) are in `android/co
   A drug unit change clears the drug amount, and a dose unit change clears the dose.
   The flow rate stays, because it is in mL/hr in each dose unit.
   The website keeps the number: 5 mcg/kg/min becomes 5 mg/kg/min, and the flow rate becomes 5250 mL/hr in place of 5.25 mL/hr.
+- A basic formula unit change clears the number in that unit, by the F18 rule (Android review 2 defect X1).
+  This applies to the prescribed dose, the available dose, the dose per kilogram, the total given dose, and the Drops per Minute infusion time (hours or minutes).
+  A pick of the unit that is already in use keeps the number.
+  A time preset, for example "8 hrs", sets the unit first and then the time, so it keeps its time.
+  The website keeps the number: 500 mg becomes 500 g, and 250 mg tablets give 2000 tablets in place of 2.
+  For the time, 8 hours becomes 8 minutes, and 1000 mL at 20 gtt/mL gives 2500 gtt/min in place of about 41.7 gtt/min.
 - A lab value at or above the normal value shows a message and no result (Android review 2 finding F19).
   The normal value is 4 mEq/L for K⁺ and 140 mEq/L for Na⁺.
   The message is, for example, "The K⁺ level is at or above the normal value of 4 mEq/L. There is no deficit to replace."
@@ -196,6 +203,11 @@ The tests for the second Android review (findings F16 to F20) are in `android/co
 - A lab value of 0 gives no result, as a weight of 0 does (Android review 2 finding F19).
   The partial-zero rule applies, so "0" shows no message.
   The website calculates with 0: K⁺ 0 mEq/L at 70 kg gives "K⁺ Deficit 84 mEq".
+- A Bicarbonate base deficit of 0 gives no result, by the F19 rule (Android review 2 defect X2).
+  The partial-zero rule applies, so "0" or "0.0" shows no message.
+  Another 0, for example "0e0", shows the message "The base deficit is 0 mEq/L. There is no deficit to replace."
+  The message shows also without a weight.
+  The website shows "Full Correction 0 mEq" and "Half Correction 0 mEq".
 - The app uses generic drug names, never brand names (review finding F7).
   The export file name uses the generic name, for example "ICU-Drip-norepinephrine-dosing-table.xlsx", as the website CSV file name does.
   The Fentanyl notice says "Naloxone", where the website says "Naloxone (Narcan)".

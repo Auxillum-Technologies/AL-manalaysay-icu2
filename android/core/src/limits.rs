@@ -122,7 +122,7 @@ pub fn shows_non_finite(line: &str) -> bool {
 /// `true` for a partial zero: text of only "0" and at most one ".", with at least one
 /// character ("0", "0.", ".0", "00"). The user may still be typing a value below 1, so the
 /// field shows no message yet. The calculator still shows no result.
-fn is_partial_zero(value: &str) -> bool {
+pub(crate) fn is_partial_zero(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().all(|c| c == b'0' || c == b'.')
         && value.bytes().filter(|&c| c == b'.').count() <= 1
