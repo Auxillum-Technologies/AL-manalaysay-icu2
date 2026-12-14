@@ -25,6 +25,13 @@
 //   page with that field left empty; the parity test leaves out the message line.
 // - A heparin mode change clears the dose (Android 0.1 review finding F6). The app page is
 //   the website page with the dose field cleared after each mode change.
+// - A lab value of 0 gives no result (Android review 2 finding F19). The app page is the
+//   website page with that field left empty.
+// - A patient type change keeps the potassium IVF volume (Android review 2 finding F17). The
+//   app page is the website page with the last typed volume typed again after each change.
+// - A Custom Drip unit change clears the number in that unit (Android review 2 finding F18):
+//   a drug unit change clears the drug amount, and a dose unit change clears the dose. The
+//   app page is the website page with that field cleared after each change.
 // - A suite can give a scenario `appEdits`, a list of functions `edit(page, oracle, steps)`,
 //   each with a `reason`. Each gets the app page so far and the app steps, and returns the
 //   page that the app must show, made from the website page with an independent rule, or
@@ -93,6 +100,9 @@ const POSITIVE_FIELDS = new Set(['calcWeight', 'basicWeight', 'calcDose', 'fenta
   'basicDosePerKg', 'basicTotalGivenDose']);
 const NEGATIVE_REASON = 'Android 0.1 review finding F1: a negative value shows a message and no result';
 const HEPARIN_REASON = 'Android 0.1 review finding F6: a heparin mode change clears the dose';
+const ZERO_LAB_REASON = 'Android review 2 finding F19: a lab value of 0 gives no result';
+const IVF_KEPT_REASON = 'Android review 2 finding F17: a patient type change keeps the IVF volume';
+const CUSTOM_UNIT_REASON = 'Android review 2 finding F18: a Custom Drip unit change clears the number in that unit';
 
 // The steps with each negative number ("-0" included) outside POSITIVE_FIELDS typed as an
 // empty field.
@@ -122,6 +132,53 @@ function withHeparinDoseCleared(steps) {
   return out;
 }
 
+// The steps with each lab value of 0 typed as an empty field. A negative value is
+// withoutNegative's.
+function withoutZeroLab(steps) {
+  return steps.map(st => (st[0] === 'set' && st[1] === 'calcLabValue' && Object.is(parseFloat(st[2]), 0)
+    ? ['set', st[1], ''] : st));
+}
+
+// The steps with the last typed IVF volume typed again after each patient type change. The
+// website panel render puts the field back to "250"; the app keeps the typed volume until a
+// calculator opens.
+function withIvfVolumeKept(steps) {
+  const out = [];
+  let ivf = null;
+  for (const st of steps) {
+    out.push(st);
+    if (st[0] === 'call' && st[1] === 'openCalculator') ivf = null;
+    if (st[0] === 'set' && st[1] === 'calcIvfVol') ivf = st[2];
+    if (st[0] === 'call' && st[1] === 'setPatientType' && ivf !== null) out.push(['set', 'calcIvfVol', ivf]);
+  }
+  return out;
+}
+
+// The steps with the Custom Drip drug amount cleared after each drug unit change, and the
+// dose cleared after each dose unit change. openCalculator starts with mg and mcg/kg/min.
+function withCustomDripNumberCleared(steps) {
+  const out = [];
+  let drugUnit = 'mg';
+  let doseUnit = 'mcg/kg/min';
+  for (const st of steps) {
+    out.push(st);
+    if (st[0] === 'call' && st[1] === 'openCalculator') {
+      drugUnit = 'mg';
+      doseUnit = 'mcg/kg/min';
+    }
+    if (st[0] !== 'set') continue;
+    if (st[1] === 'customDrugUnit' && st[2] !== drugUnit) {
+      out.push(['set', 'customDrugAmount', '']);
+      drugUnit = st[2];
+    }
+    if (st[1] === 'customDoseUnit' && st[2] !== doseUnit) {
+      out.push(['set', 'calcDose', '']);
+      doseUnit = st[2];
+    }
+  }
+  return out;
+}
+
 function play(scenario) {
   const { o, steps } = playSteps(scenario.steps);
   const site = record(scenario, o);
@@ -132,7 +189,9 @@ function play(scenario) {
     reasons.push(scenario.appDiffers.reason);
     appSteps = scenario.appDiffers.steps;
   }
-  for (const [rule, reason] of [[withoutNegative, NEGATIVE_REASON], [withHeparinDoseCleared, HEPARIN_REASON]]) {
+  for (const [rule, reason] of [[withoutNegative, NEGATIVE_REASON], [withHeparinDoseCleared, HEPARIN_REASON],
+    [withoutZeroLab, ZERO_LAB_REASON], [withIvfVolumeKept, IVF_KEPT_REASON],
+    [withCustomDripNumberCleared, CUSTOM_UNIT_REASON]]) {
     const next = rule(appSteps);
     if (JSON.stringify(next) !== JSON.stringify(appSteps)) {
       reasons.push(reason);
@@ -171,4 +230,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { rng, play, withoutNegative };
+module.exports = { rng, play, withoutNegative, withoutZeroLab, withIvfVolumeKept, withCustomDripNumberCleared };

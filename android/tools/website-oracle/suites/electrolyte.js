@@ -3,16 +3,17 @@
 
 // App rule (Android 0.1 review finding F3): the potassium IVF volume field starts empty (the website
 // field starts at "250"), and the result needs a volume above 0. The website uses 250 mL for
-// a blank field. A panel render (openCalculator, setPatientType) puts the field back to its
-// start value, so the app volume is the last value typed after the last render. Without a
-// volume, the app shows a card that asks for it in place of the K+ result and mixing rows.
+// a blank field. openCalculator puts the field back to empty, so the app volume is the last
+// value typed after the last open. A patient type change keeps it (Android review 2 finding
+// F17). Without a volume, the app shows a card that asks for it in place of the K+ result
+// and mixing rows.
 const IVF_CARD = ['Enter IVF Volume',
   'Enter the IVF volume in mL to calculate the K⁺ deficit and the mixing volumes.'];
 
 function appIvfVolume(page, o, steps) {
   let ivf = '';
   for (const st of steps) {
-    if (st[0] === 'call' && (st[1] === 'openCalculator' || st[1] === 'setPatientType')) ivf = '';
+    if (st[0] === 'call' && st[1] === 'openCalculator') ivf = '';
     if (st[0] === 'set' && st[1] === 'calcIvfVol') ivf = st[2];
   }
   const lines = page.lines;
@@ -22,6 +23,39 @@ function appIvfVolume(page, o, steps) {
   return { ...page, lines: [...lines.slice(0, start), ...IVF_CARD, lines[lines.length - 1]] };
 }
 appIvfVolume.reason = 'Android 0.1 review finding F3: the IVF volume starts empty and a blank or 0 volume asks for it';
+
+// App rule (Android review 2 finding F19): a lab value at or above the normal value of the
+// website drug (normalValue) gives no result. The app shows a message after the fields in
+// place of the result area (the K+ result and mixing rows, the IVF card, or the Na+ rows),
+// also without a weight. The website shows a deficit of 0 and, for sodium, a replacement.
+function appLabNotLow(page, o, steps) {
+  let key = null;
+  let lab = '';
+  for (const st of steps) {
+    if (st[0] === 'call' && st[1] === 'openCalculator') {
+      key = st[2];
+      lab = '';
+    }
+    if (st[0] === 'set' && st[1] === 'calcLabValue') lab = st[2];
+  }
+  const drug = o.app.DRUGS[key];
+  // A browser number input keeps only a valid number ("5 mg" or "+5" is empty), so the
+  // lab value is read as one.
+  const text = lab.trim();
+  const value = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(text) ? Number(text) : NaN;
+  if (!drug || drug.normalValue === undefined || !Number.isFinite(value) || !(value >= drug.normalValue)) return null;
+  const isK = drug.formulaType === 'electrolyteDeficit';
+  const ion = isK ? 'K⁺' : 'Na⁺';
+  const lines = page.lines;
+  // The last field of the panel: its title, then its suffix.
+  const lastField = lines.indexOf(isK ? 'IVF Volume (for mixing)' : `Patient's ${ion} Level`);
+  if (lastField < 0) throw new Error(`${key}: last field not found`);
+  const message = `The ${ion} level is at or above the normal value of ${drug.normalValue} mEq/L. `
+    + 'There is no deficit to replace.';
+  // The note of the drug is the last line.
+  return { ...page, lines: [...lines.slice(0, lastField + 2), message, lines[lines.length - 1]] };
+}
+appLabNotLow.reason = 'Android review 2 finding F19: a lab value at or above normal gives a message and no result';
 
 exports.scenarios = ({ rng }) => {
   const r = rng(11122026);
@@ -36,7 +70,7 @@ exports.scenarios = ({ rng }) => {
       steps.push(['set', 'calcLabValue', r.pick(labs)]);
       if (r.chance(0.5)) steps.push(['set', 'calcIvfVol', r.pick(['', '0', '100', '500', '37.5'])]);
       if (r.chance(0.2)) steps.push(['call', 'setPatientType', 'adult']);
-      out.push({ name: `${key} #${i}`, steps, appEdits: [appIvfVolume] });
+      out.push({ name: `${key} #${i}`, steps, appEdits: [appIvfVolume, appLabNotLow] });
     }
   }
   for (let i = 0; i < 12; i++) {

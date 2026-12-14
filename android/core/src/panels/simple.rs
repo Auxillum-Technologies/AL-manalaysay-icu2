@@ -31,9 +31,10 @@ pub fn electrolyte_fields(drug: &Drug, state: &State) -> Vec<PanelField> {
         ("calcWeight", state.weight.clone(), FieldKind::Number),
         ("calcLabValue", state.lab_value.clone(), FieldKind::Number),
     ];
-    // The website field starts at "250". The app field starts empty (Android 0.1 review finding F3).
+    // The website field starts at "250". The app field starts empty (Android 0.1 review finding F3)
+    // and keeps the typed volume when the patient type changes (Android review 2 finding F17).
     if drug.formula == Formula::ElectrolyteDeficit {
-        f.push(("calcIvfVol", String::new(), FieldKind::Number));
+        f.push(("calcIvfVol", state.ivf_volume.clone(), FieldKind::Number));
     }
     f
 }
@@ -99,7 +100,11 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
     }
 
     let pedia = state.patient_type == PatientType::Pedia;
-    if let Some(r) = calc::electrolyte_deficit(drug, &state.lab_value, &state.weight, pedia) {
+    let ion = if is_k { "K⁺" } else { "Na⁺" };
+    if let Some(text) = not_low_text(drug, &state.lab_value, ion) {
+        b.push(Block::notice(Tone::Warning, text));
+    } else if let Some(r) = calc::electrolyte_deficit(drug, &state.lab_value, &state.weight, pedia)
+    {
         // The website uses parseFloat(calcIvfVol.value || 250), so a blank volume becomes
         // 250 mL. The app needs a volume above 0 for the mixing result (Android 0.1 review finding F3):
         // 0 mL of IVF would mean undiluted KCL.
@@ -159,6 +164,22 @@ pub fn electrolyte_page(session: &Session, drug: &Drug) -> Vec<Block> {
     }
     b.extend(notes_block(drug));
     b
+}
+
+/// A deliberate difference (Android review 2 finding F19): a lab value at or above the normal
+/// value gives no result, only this message. There is no deficit to replace, and the website
+/// result card (deficit 0, and for sodium a maintenance and total replacement) looks like a
+/// replacement order. `ion` is "K⁺" or "Na⁺".
+fn not_low_text(drug: &Drug, lab_value: &str, ion: &str) -> Option<String> {
+    let lab = js::parse_float(lab_value);
+    let normal = drug.normal_value?;
+    (lab >= normal).then(|| {
+        format!(
+            "The {} level is at or above the normal value of {} mEq/L. There is no deficit to replace.",
+            ion,
+            js::to_string(normal)
+        )
+    })
 }
 
 pub fn bicarb_fields(state: &State) -> Vec<PanelField> {

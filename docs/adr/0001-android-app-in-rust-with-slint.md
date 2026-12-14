@@ -57,11 +57,17 @@ The section "Differences from the website" in `android/README.md` has the same l
 - The heparin units/kg/hr dosing table has 30 rows or fewer.
 - A negative value in a number field other than a weight or a dose shows a message and no result (Android 0.1 review finding F1).
 - A number that is too large for the calculator, for example "1e400", is an empty field (review finding F10).
+- Text that is not a number is an empty field and shows "Enter a number." (Android review 2 finding F20).
+- A result or a dosing table with a number that is not finite shows a message and no result (Android review 2 finding F20).
 - The calculator never fills a blank field with an example value (review findings F2 and F3).
   A dosing table or a result that needs a blank value asks for it: the patient weight, the formula inputs, the Fentanyl concentration, and the potassium IVF volume.
   A dosing table without a patient weight has no weight line.
+  The Weight-Based Dosing table in the "Total Dose -> Dose/kg" mode uses the calculated dose per kg (Android review 2 finding F16).
+  A patient type change keeps the potassium IVF volume (Android review 2 finding F17).
 - The electrolyte calculators and Custom Drip have no dosing table (review finding F4).
 - A change of the heparin mode clears the dose (review finding F6).
+- A Custom Drip unit change clears the number in that unit: the drug amount or the dose (Android review 2 finding F18).
+- A lab value at or above the normal value shows a message and no result, and a lab value of 0 gives no result (Android review 2 finding F19).
 - The app uses generic drug names, never brand names, also in the export file name and the Fentanyl notice (review finding F7).
 
 ## Consequences
